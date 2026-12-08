@@ -72,3 +72,8 @@ test('the Bible text container lives inside the panel', async () => {
   const doc = window.document;
   assert.ok(doc.getElementById('note-panel').contains(doc.getElementById('bible-text')));
 });
+
+test('shell.html: the floating Note tab is visible from the very first screen (Read), not only after visiting Study', () => {
+  const shell = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shell.html'), 'utf8');
+  assert.ok(/<body class="[^"]*\bnote-fab-visible\b/.test(shell));
+});
