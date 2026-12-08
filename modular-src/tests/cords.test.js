@@ -39,7 +39,7 @@ test('stopCordPollTimer actually clears an active timer', async () => {
 test("switchTab away from Cords calls the real stopCordPollTimer (not a direct, now-illegal assignment)", async () => {
   const html = `
     <nav><button class="nav-btn"></button></nav>
-    <div class="tab-content" id="bible-tab"></div>
+    <div class="tab-content" id="plan-tab"></div>
     <div id="reading-notification-panel"></div>
   `;
   const { window } = await loadApp({
@@ -51,6 +51,6 @@ test("switchTab away from Cords calls the real stopCordPollTimer (not a direct, 
   const fakeTimerId = window.setInterval(() => {}, 100000);
   window.__setCordPollTimerForTest(fakeTimerId);
 
-  assert.doesNotThrow(() => window.switchTab('bible'));
+  assert.doesNotThrow(() => window.switchTab('plan'));
   assert.strictEqual(window.__getCordPollTimerForTest(), null, 'expected switching to a real tab to stop the Cords poll timer');
 });

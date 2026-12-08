@@ -1207,7 +1207,7 @@ export {
       // Guests keep browsing — send them back to a normal tab rather than any
       // account-only view (Records/Cords/My Margins/Settings) they might have
       // been on, since that view's data no longer belongs to anyone signed in.
-      switchTab(lastMainTabId || 'bible');
+      switchTab(lastMainTabId || 'plan');
       // switchTab() re-renders the active tab's own content, but the Reading Plan
       // tab's day/calendar view isn't tied to tab-switching — repaint it directly
       // so it reflects "no plan loaded" immediately if it's the tab left open.
@@ -1325,7 +1325,7 @@ export {
     }
 
     // --- TAB SWITCHING & VIEWS ---
-    let lastMainTabId = 'bible'; // remembers which real tab to return to when leaving the Cords view
+    let lastMainTabId = 'plan'; // remembers which real tab to return to when leaving the Cords view
 
     // Marks one of the header icon buttons (MyMargins / Records / Cords) as "selected"
     // (scaled up, thicker lines — see .header-icon-btn.selected in the stylesheet) and
@@ -1338,6 +1338,29 @@ export {
       }
     }
 
+    // --- NOTE PANEL ---
+    // The Note (verse-by-verse Bible + margin notes) view, docked beside/below
+    // whatever tab is showing, so notes can be made while on Read or Study.
+    function isNotePanelOpen() {
+      const panel = document.getElementById('note-panel');
+      return !!(panel && panel.classList.contains('open'));
+    }
+    function openNotePanel() {
+      const panel = document.getElementById('note-panel');
+      if (!panel) return;
+      panel.classList.add('open');
+      document.body.classList.add('note-panel-open');
+    }
+    function closeNotePanel() {
+      const panel = document.getElementById('note-panel');
+      if (!panel) return;
+      panel.classList.remove('open');
+      document.body.classList.remove('note-panel-open');
+    }
+    function toggleNotePanel() {
+      if (isNotePanelOpen()) closeNotePanel(); else openNotePanel();
+    }
+
     function switchTab(tabId) {
       // My Margins is entirely account-bound (it's a view of the signed-in
       // user's own margin notes) — pop the login modal instead of switching to
@@ -1348,30 +1371,33 @@ export {
       // the same global "Now Playing" mini player every audio/video in the app
       // uses (see registerDailyReadingMediaController / updateMiniPlayerVisibility),
       // once daily-reading-tts-btn itself becomes hidden below.
+      // The Note (Bible) view is no longer a nav tab — it's an always-available
+      // docked panel (see openNotePanel). Anything still asking for the 'bible'
+      // tab (scripture links, share targets) just opens that panel on top of
+      // whatever tab the user is already on.
+      if (tabId === 'bible') { openNotePanel(); return; }
       document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
       setHeaderIconSelected(tabId === 'mymargins' ? 'mymargins-header-btn' : null);
       const notifPanel = document.getElementById('reading-notification-panel');
       if (notifPanel) notifPanel.style.display = 'none';
 
-      if (tabId === 'bible' || tabId === 'plan' || tabId === 'study') {
+      if (tabId === 'plan' || tabId === 'study') {
         lastMainTabId = tabId;
       }
-      if (tabId === 'bible' || tabId === 'plan' || tabId === 'study' || tabId === 'mymargins') {
+      document.body.classList.toggle('note-fab-visible', tabId === 'plan' || tabId === 'study' || tabId === 'mymargins');
+      if (tabId === 'plan' || tabId === 'study' || tabId === 'mymargins') {
         // Leaving the Cords view (to any real tab) — stop its background poll.
         stopCordPollTimer();
       }
 
-      if (tabId === 'bible') {
+      if (tabId === 'plan') {
         document.querySelector('.nav-btn:nth-child(1)').classList.add('active');
-        document.getElementById('bible-tab').classList.add('active');
-      } else if (tabId === 'plan') {
-        document.querySelector('.nav-btn:nth-child(2)').classList.add('active');
         document.getElementById('plan-tab').classList.add('active');
         revealReadingNotificationIfOnPlanTab();
         revealDailyReadingTtsWrapOnce();
       } else if (tabId === 'study') {
-        document.querySelector('.nav-btn:nth-child(3)').classList.add('active');
+        document.querySelector('.nav-btn:nth-child(2)').classList.add('active');
         document.getElementById('study-tab').classList.add('active');
         renderResourcesTab();
         markStudySubTabSeen(getActiveStudySubTab());
@@ -1460,6 +1486,12 @@ export {
         await foundationsLoadPromise;
         await twCourseLoadPromise;
         await applyPendingShareTarget();
+        // Read is the landing tab now (the Note view is a panel, not a tab), so
+        // do the same reveal switchTab('plan') would have done on first view.
+        if (document.getElementById('plan-tab')?.classList.contains('active')) {
+          revealReadingNotificationIfOnPlanTab();
+          revealDailyReadingTtsWrapOnce();
+        }
       } finally {
         appHasInitialized = true;
         showLoader(false);
@@ -3291,7 +3323,7 @@ export {
         currentUser = null;
         updateAuthHeaderUI();
         alert('Your account and all associated data have been deleted.');
-        switchTab('bible'); // back to guest browsing rather than any now-stale account view
+        switchTab('plan'); // back to guest browsing rather than any now-stale account view
       } catch (e) {
         console.error('Error deleting account:', e.message);
         alert('Something went wrong while deleting your account: ' + e.message);
@@ -3668,6 +3700,10 @@ export {
 // scope. See build.js, which flattens these onto `window` after bundling.
 // ----------------------------------------------------------------------------
 export {
+  openNotePanel,
+  closeNotePanel,
+  toggleNotePanel,
+  isNotePanelOpen,
   applyMarginNoteColor,
   closeFsvPlayer,
   ensureLoggedInFor,

@@ -765,7 +765,7 @@ import { twBibleCourseData, markTWLessonComplete } from './twBibleCourse.js';
       const panel = document.getElementById('fsv-playlist-panel');
       if (!panel || !fsvState) return;
       panel.innerHTML = fsvState.videos.map((v, i) => `
-        <div class="fsv-playlist-item${i === fsvState.index ? ' active' : ''}" onclick="fsvJumpTo(${i})">${(v.label || `Video ${i + 1}`).replace(/</g, '&lt;')}</div>
+        <div class="fsv-playlist-item${i === fsvState.index ? ' active' : ''}" onclick="fsvJumpTo(${i})">${escapeHtml(v.label || `Video ${i + 1}`)}</div>
       `).join('');
     }
 

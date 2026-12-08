@@ -99,7 +99,7 @@ import {
       if (cordList.length === 0) {
         listEl.innerHTML = `
           <div style="color:var(--text-muted); font-size:13px; padding:4px 0 12px;">You don't have any cords yet.</div>
-          <button type="button" class="page-btn" style="width:100%;" onclick="closeShareSheet(); switchTab('bible'); openCordView();">Start a Cord</button>`;
+          <button type="button" class="page-btn" style="width:100%;" onclick="closeShareSheet(); openCordView();">Start a Cord</button>`;
         return;
       }
 
