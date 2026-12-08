@@ -496,8 +496,8 @@
     .note-color-dot option { color: #222; background: #fff; }
     body.note-panel-open .container { padding-right: calc(var(--note-panel-width, min(460px, 42vw)) + var(--spacing-md)); }
     /* Reopen control: a slim tab on the right edge (desktop) / a pill (phones). */
-    .note-fab { display: none; position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 940; align-items: center; gap: 6px; padding: 14px 8px; border: none; border-radius: 12px 0 0 12px; cursor: pointer; color: #fff; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); box-shadow: -2px 2px 12px rgba(99,102,241,0.4); font-family: var(--font-heading); font-weight: 600; font-size: 13px; writing-mode: vertical-rl; }
-    .note-fab-icon { width: 18px; height: 18px; filter: brightness(0) invert(1); }
+    .note-fab { display: none; position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 940; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 12px 0 0 12px; cursor: pointer; background: #fff; border: 1px solid var(--border-color); border-right: none; box-shadow: -2px 2px 12px rgba(99,102,241,0.25); font-family: var(--font-heading); font-weight: 600; font-size: 13px; writing-mode: vertical-rl; }
+    .note-fab span { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
     body.note-fab-visible:not(.note-panel-open) .note-fab { display: inline-flex; }
     .scripture-note-btn { background: transparent; border: none; cursor: pointer; color: var(--primary-color); font-size: 0.85em; padding: 0 4px; vertical-align: baseline; opacity: 0.75; }
     .scripture-note-btn:hover { opacity: 1; }
@@ -508,7 +508,7 @@
       .note-panel-resize::after { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--border-color); }
       body.note-panel-open .container { padding-right: var(--spacing-md); }
       body.note-panel-open { padding-bottom: calc(var(--note-panel-height, 55dvh) + 80px + env(safe-area-inset-bottom)); }
-      .note-fab { right: 16px; top: auto; bottom: calc(84px + env(safe-area-inset-bottom)); transform: none; writing-mode: horizontal-tb; border-radius: 999px; padding: 10px 16px; box-shadow: 0 4px 14px rgba(99,102,241,0.45); }
+      .note-fab { top: auto; bottom: calc(110px + env(safe-area-inset-bottom)); transform: none; }
       .note-panel-hint { display: none; }
     }
 
@@ -1462,7 +1462,7 @@
 
       </div>
       <button type="button" id="note-fab" class="note-fab" onclick="openNotePanel()" title="Open Note (N)" aria-label="Open Note">
-        <img src="https://ndjyjqubaxldzimoagfl.supabase.co/storage/v1/object/public/Assets/Images/notes-icon.png" alt="" class="note-fab-icon">
+        
         <span>Note</span>
       </button>
 
