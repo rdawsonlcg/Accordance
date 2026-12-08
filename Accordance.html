@@ -50,11 +50,10 @@
       --text-muted: #94a3b8;
       --border-color: #334155;
     }
-    body.dark-mode .nav-tabs { background: rgba(30, 41, 59, 0.95); }
     body.dark-mode .login-box { box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
 
     * { box-sizing: border-box; }
-    body { font-family: var(--font-family); background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); color: var(--text-main); margin: 0; padding: 0; padding-bottom: calc(80px + env(safe-area-inset-bottom)); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); min-height: 100dvh; }
+    body { font-family: var(--font-family); background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); color: var(--text-main); margin: 0; padding: 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); min-height: 100dvh; }
     
     .container { max-width: 1400px; margin: 0 auto; padding: var(--spacing-md); }
     
@@ -87,7 +86,6 @@
       .user-info-line { flex-direction: column; align-items: flex-start; gap: 2px; }
     }
 
-    .nav-tabs { position: fixed; bottom: 0; left: 0; width: 100%; display: flex; justify-content: space-around; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); padding: 15px 10px; margin-bottom: 0; z-index: 1000; border-radius: 20px 20px 0 0; border-top: 1px solid var(--border-color); box-shadow: 0 -4px 20px rgba(0,0,0,0.05); }
     /* Floating "now playing" bar — shown only while an audio/video started
        somewhere in the app is still going but its own player has scrolled
        off-screen or sits in a tab the user has since navigated away from.
@@ -109,7 +107,41 @@
        background where a purple-on-purple badge would barely show up. */
     .nav-badge-inverse { position: absolute; top: 2px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #ffffff; color: #6366f1; font-size: 11px; font-weight: 800; display: none; align-items: center; justify-content: center; font-family: 'Plus Jakarta Sans', sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,0.25); line-height: 1; }
 
-    /* Header icon buttons (MyMargins / Records / Cords): scale up and thicken lines while their view is open */
+
+    /* Header navigation: Read / Study (formerly the bottom nav bar) on the left,
+       Profile avatar on the right. White icons on the gradient; the selected
+       tab turns into a white pill with its icon/label in purple. */
+    .user-bar { gap: 10px; }
+    .header-nav { display: flex; align-items: center; gap: 8px; }
+    .header-nav .nav-btn { flex: none; min-width: 64px; padding: 6px 14px; color: #ffffff; border-radius: 14px; }
+    .header-nav .nav-favicon { width: 32px; height: 22px; filter: brightness(0) invert(1); }
+    .header-nav .nav-label { font-size: 11px; }
+    .header-nav .nav-btn.active { background: #ffffff; color: var(--primary-color); transform: none; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+    .header-nav .nav-btn.active .nav-favicon { filter: none; }
+    .header-nav .nav-badge { top: -4px; right: -2px; background: #ffffff; color: #6366f1; box-shadow: 0 0 0 1.5px #6366f1; }
+    /* Profile avatar: white circle + gradient initials; selected = gradient circle,
+       white initials, white outline ring. */
+    .profile-avatar-btn { position: relative; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 2px solid #ffffff; background: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.18); color: #6366f1; transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease; }
+    .profile-avatar-btn:hover { transform: scale(1.05); }
+    .profile-avatar-initials { font-family: var(--font-heading); font-weight: 800; font-size: 17px; letter-spacing: 0.5px; line-height: 1; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+    .profile-avatar-btn.selected { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.35); color: #ffffff; }
+    .profile-avatar-btn.selected .profile-avatar-initials { background: none; color: #ffffff; -webkit-text-fill-color: #ffffff; }
+    .profile-avatar-btn .nav-badge { top: -5px; right: -5px; box-shadow: 0 0 0 2px #ffffff; }
+    /* Profile sub-navigation card: merges with the view card beneath it. */
+    .profile-subnav { display: none; background: var(--card-bg); padding: var(--spacing-lg) var(--spacing-lg) 0; border: 1px solid var(--border-color); border-bottom: none; border-radius: var(--border-radius) var(--border-radius) 0 0; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+    body.profile-open .profile-subnav { display: block; }
+    body.profile-open .tab-content.active { border-top: none; border-top-left-radius: 0; border-top-right-radius: 0; }
+    .profile-account-strip { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; font-size: 14px; color: var(--text-muted); font-family: 'Plus Jakarta Sans', sans-serif; }
+    .profile-gear-btn { background: transparent; border: none; padding: 4px; cursor: pointer; color: var(--text-muted); display: flex; align-items: center; border-radius: 50%; transition: color 0.18s ease, transform 0.18s ease; }
+    .profile-gear-btn:hover, .profile-gear-btn.selected { color: var(--primary-color); transform: rotate(30deg); }
+    .profile-text-btn { background: transparent; border: none; color: var(--primary-color); cursor: pointer; text-decoration: underline; padding: 0; font-size: 14px; font-family: 'Plus Jakarta Sans', sans-serif; }
+    .profile-subnav .profile-sub-tabs { margin-bottom: 0; padding-bottom: 14px; flex-wrap: wrap; row-gap: 8px; }
+    .profile-sub-tabs .nav-badge { top: -6px; right: -4px; }
+    @media (max-width: 600px) {
+      .profile-subnav { margin-left: calc(-1 * var(--spacing-md)); margin-right: calc(-1 * var(--spacing-md)); padding-left: var(--spacing-md); padding-right: var(--spacing-md); border-left: none; border-right: none; border-radius: 0; box-shadow: none; }
+    }
+
+    /* Header icon buttons (legacy): scale up and thicken lines while their view is open */
     .header-icon-btn { transition: transform 0.18s ease; }
     .header-icon-btn.selected { transform: scale(1.15); }
     .header-icon-img { transition: filter 0.18s ease; }
@@ -442,7 +474,7 @@
        resizable by dragging the grabber; dragging it all the way down
        dismisses it). Verses show full-width with each note stacked beneath. */
     .note-panel { display: none; position: fixed; z-index: 950; background: var(--card-bg); border: 1px solid var(--border-color); box-shadow: 0 4px 24px rgba(0,0,0,0.18); flex-direction: column; box-sizing: border-box;
-      top: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); width: var(--note-panel-width, min(460px, 42vw)); border-radius: 0; }
+      top: 0; right: 0; bottom: env(safe-area-inset-bottom); width: var(--note-panel-width, min(460px, 42vw)); border-radius: 0; }
     .note-panel.open { display: flex; animation: noteSlideIn 0.22s ease-out; }
     @keyframes noteSlideIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
     @keyframes noteSlideUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
@@ -507,8 +539,8 @@
       .note-panel-resize { top: -6px; bottom: auto; left: 0; right: 0; width: auto; height: 20px; cursor: row-resize; background: none !important; }
       .note-panel-resize::after { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--border-color); }
       body.note-panel-open .container { padding-right: var(--spacing-md); }
-      body.note-panel-open { padding-bottom: calc(var(--note-panel-height, 55dvh) + 80px + env(safe-area-inset-bottom)); }
-      .note-fab { top: auto; bottom: calc(110px + env(safe-area-inset-bottom)); transform: none; }
+      body.note-panel-open { padding-bottom: calc(var(--note-panel-height, 55dvh) + 24px + env(safe-area-inset-bottom)); }
+      .note-fab { top: auto; bottom: calc(40px + env(safe-area-inset-bottom)); transform: none; }
       .note-panel-hint { display: none; }
     }
 
@@ -1293,40 +1325,23 @@
     <div id="app-screen">
 
       <div class="user-bar">
-        <div class="user-info-block">
-          <div class="user-info-line" id="user-info-logged-in" style="display:none;">
-            <span id="welcome-msg-label" style="color: white;">Logged in as:</span>
-            <span id="welcome-msg-username" style="color: white; font-weight: 700;"></span>
-          </div>
-          <div class="user-info-line" id="user-info-guest" style="display:none;">
-            <span style="color: white;">Browsing as guest</span>
-          </div>
-          <div class="user-info-actions">
-            <button id="settings-gear-btn" class="header-icon-btn" onclick="openSettingsView()" style="background:transparent; border:none; color:white; cursor:pointer; padding:0; display:flex; align-items:center;" title="Settings">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-            </button>
-            <button id="logout-btn" onclick="logout()" style="background:transparent; border:none; color: white; cursor:pointer; text-decoration:underline; padding:0; text-align:left; display:none;">Logout</button>
-            <button id="header-login-btn" onclick="openLoginModal()" style="background:transparent; border:none; color: white; cursor:pointer; text-decoration:underline; padding:0; text-align:left; font-weight:700; display:none;">Log In</button>
-          </div>
+        <div class="header-nav">
+          <button class="nav-btn active" onclick="switchTab('plan')" title="Reading Plan">
+              <img src="https://ndjyjqubaxldzimoagfl.supabase.co/storage/v1/object/public/Assets/Images/reading-plan-icon.png" alt="Reading Plan" class="nav-favicon">
+              <span class="nav-label">Read</span>
+              <span id="reading-notification-badge" class="nav-badge"></span>
+          </button>
+          <button class="nav-btn" onclick="switchTab('study')" title="Study">
+              <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAuNiAwLjYgMjcuNzMgMjMuNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzYzNjZmMSIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYuMiIgaGVpZ2h0PSIyMCIgcng9IjEuNCIvPgogIDxsaW5lIHgxPSIyIiB5MT0iNi4yIiB4Mj0iOC4yIiB5Mj0iNi4yIi8+CiAgPGxpbmUgeDE9IjIiIHkxPSIxNy44IiB4Mj0iOC4yIiB5Mj0iMTcuOCIvPgogIDxyZWN0IHg9IjQuMSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNi42IiByeD0iMSIvPgoKICA8cmVjdCB4PSI4LjIiIHk9IjIiIHdpZHRoPSI2LjIiIGhlaWdodD0iMjAiIHJ4PSIxLjQiLz4KICA8bGluZSB4MT0iOC4yIiB5MT0iNi4yIiB4Mj0iMTQuNCIgeTI9IjYuMiIvPgogIDxsaW5lIHgxPSI4LjIiIHkxPSIxNy44IiB4Mj0iMTQuNCIgeTI9IjE3LjgiLz4KICA8cmVjdCB4PSIxMC4zIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSI2LjYiIHJ4PSIxIi8+CgogIDxnIHRyYW5zZm9ybT0icm90YXRlKDE4IDE3LjggMjIpIj4KICAgIDxyZWN0IHg9IjE0LjciIHk9IjIiIHdpZHRoPSI2LjIiIGhlaWdodD0iMjAiIHJ4PSIxLjQiLz4KICAgIDxsaW5lIHgxPSIxNC43IiB5MT0iNi4yIiB4Mj0iMjAuOSIgeTI9IjYuMiIvPgogICAgPGxpbmUgeDE9IjE0LjciIHkxPSIxNy44IiB4Mj0iMjAuOSIgeTI9IjE3LjgiLz4KICAgIDxyZWN0IHg9IjE2LjgiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjYuNiIgcng9IjEiLz4KICA8L2c+Cjwvc3ZnPgo=" alt="Study" class="nav-favicon" style="transform: rotate(180deg);">
+              <span class="nav-label">Study</span>
+              <span id="study-notification-badge" class="nav-badge"></span>
+          </button>
         </div>
-        <button id="mymargins-header-btn" class="header-icon-btn" onclick="switchTab('mymargins')" style="background: transparent; border: none; padding: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="MyMargins">
-          <img class="header-icon-img" src="https://ndjyjqubaxldzimoagfl.supabase.co/storage/v1/object/public/Assets/Images/mymargins-icon.png" alt="MyMargins" style="width: 40px; height: 40px; object-fit: contain;">
+        <button type="button" id="profile-header-btn" class="profile-avatar-btn" onclick="openProfile()" title="Profile" aria-label="Profile">
+          <span id="profile-avatar-initials" class="profile-avatar-initials" style="display:none;"></span>
+          <svg class="profile-avatar-guest" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path></svg>
+          <span id="profile-notification-badge" class="nav-badge"></span>
         </button>
-
-        <button id="records-header-btn" class="header-icon-btn" onclick="openRecordsView()" style="background: transparent; border: none; padding: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative;" title="Records">
-          <svg class="header-icon-img records-icon-svg" width="30.78" height="30.78" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 13.5 L5 22 L9.5 20.3 L11.5 23 L11.5 14 Z"></path>
-            <path d="M15 13.5 L19 22 L14.5 20.3 L12.5 23 L12.5 14 Z"></path>
-            <circle cx="12" cy="9" r="7" fill="#ffffff"></circle>
-          </svg>
-          <span id="records-notification-badge" class="nav-badge-inverse"></span>
-        </button>
-
-        <button id="cords-header-btn" class="header-icon-btn" onclick="openCordView()" style="background: transparent; border: none; padding: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative;" title="Cords">
-          <img class="header-icon-img" src="https://ndjyjqubaxldzimoagfl.supabase.co/storage/v1/object/public/Assets/Images/cords-icon.png" alt="Cords" style="width: 40px; height: 40px; object-fit: contain;">
-          <span id="cords-notification-badge" class="nav-badge-inverse"></span>
-        </button>
-
       </div>
 
       <!-- "Now playing" mini player — hidden until some audio/video is playing AND its own player is out of view (see updateMiniPlayerVisibility). -->
@@ -1405,18 +1420,33 @@
         </div>
       </div>
 
-      <!-- Navigation -->
-      <div class="nav-tabs">
-          <button class="nav-btn active" onclick="switchTab('plan')" title="Reading Plan">
-              <img src="https://ndjyjqubaxldzimoagfl.supabase.co/storage/v1/object/public/Assets/Images/reading-plan-icon.png" alt="Reading Plan" class="nav-favicon">
-              <span class="nav-label">Read</span>
-              <span id="reading-notification-badge" class="nav-badge"></span>
-          </button>
-          <button class="nav-btn" onclick="switchTab('study')" title="Study">
-              <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAuNiAwLjYgMjcuNzMgMjMuNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzYzNjZmMSIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYuMiIgaGVpZ2h0PSIyMCIgcng9IjEuNCIvPgogIDxsaW5lIHgxPSIyIiB5MT0iNi4yIiB4Mj0iOC4yIiB5Mj0iNi4yIi8+CiAgPGxpbmUgeDE9IjIiIHkxPSIxNy44IiB4Mj0iOC4yIiB5Mj0iMTcuOCIvPgogIDxyZWN0IHg9IjQuMSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNi42IiByeD0iMSIvPgoKICA8cmVjdCB4PSI4LjIiIHk9IjIiIHdpZHRoPSI2LjIiIGhlaWdodD0iMjAiIHJ4PSIxLjQiLz4KICA8bGluZSB4MT0iOC4yIiB5MT0iNi4yIiB4Mj0iMTQuNCIgeTI9IjYuMiIvPgogIDxsaW5lIHgxPSI4LjIiIHkxPSIxNy44IiB4Mj0iMTQuNCIgeTI9IjE3LjgiLz4KICA8cmVjdCB4PSIxMC4zIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSI2LjYiIHJ4PSIxIi8+CgogIDxnIHRyYW5zZm9ybT0icm90YXRlKDE4IDE3LjggMjIpIj4KICAgIDxyZWN0IHg9IjE0LjciIHk9IjIiIHdpZHRoPSI2LjIiIGhlaWdodD0iMjAiIHJ4PSIxLjQiLz4KICAgIDxsaW5lIHgxPSIxNC43IiB5MT0iNi4yIiB4Mj0iMjAuOSIgeTI9IjYuMiIvPgogICAgPGxpbmUgeDE9IjE0LjciIHkxPSIxNy44IiB4Mj0iMjAuOSIgeTI9IjE3LjgiLz4KICAgIDxyZWN0IHg9IjE2LjgiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjYuNiIgcng9IjEiLz4KICA8L2c+Cjwvc3ZnPgo=" alt="Study" class="nav-favicon" style="transform: rotate(180deg);">
-              <span class="nav-label">Study</span>
-              <span id="study-notification-badge" class="nav-badge"></span>
-          </button>
+      <!-- PROFILE: My Margins / Records / Cords (and Settings) now live under the
+           Profile avatar in the header. This block (account info + sub-tabs) shows
+           above whichever of those views is open and merges visually with its card. -->
+      <div id="profile-subnav" class="profile-subnav">
+        <div class="profile-account-strip">
+          <div class="user-info-block">
+            <div class="user-info-line" id="user-info-logged-in" style="display:none;">
+              <span id="welcome-msg-label">Logged in as:</span>
+              <span id="welcome-msg-username" style="font-weight: 700; color: var(--text-main);"></span>
+            </div>
+            <div class="user-info-line" id="user-info-guest" style="display:none;">
+              <span>Browsing as guest</span>
+            </div>
+          </div>
+          <div class="user-info-actions">
+            <button id="settings-gear-btn" class="profile-gear-btn" onclick="openSettingsView()" title="Settings" aria-label="Settings">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            </button>
+            <button id="logout-btn" class="profile-text-btn" onclick="logout()" style="display:none;">Logout</button>
+            <button id="header-login-btn" class="profile-text-btn" onclick="openLoginModal()" style="display:none; font-weight:700;">Log In</button>
+          </div>
+        </div>
+        <div class="plan-sub-tabs profile-sub-tabs">
+          <button class="plan-sub-btn" id="profile-sub-mymargins" onclick="switchTab('mymargins')">My Margins</button>
+          <button class="plan-sub-btn" id="profile-sub-records" onclick="openRecordsView()">Records<span id="records-notification-badge" class="nav-badge"></span></button>
+          <button class="plan-sub-btn" id="profile-sub-cords" onclick="openCordView()">Cords<span id="cords-notification-badge" class="nav-badge"></span></button>
+        </div>
       </div>
 
       <div id="loader">
@@ -2304,6 +2334,7 @@ var __App = (() => {
     fsvTogglePlayPause: () => fsvTogglePlayPause,
     galleryNextSlide: () => galleryNextSlide,
     galleryPrevSlide: () => galleryPrevSlide,
+    getProfileInitials: () => getProfileInitials,
     goToPlanNotificationTarget: () => goToPlanNotificationTarget,
     goToSearchResultsPage: () => goToSearchResultsPage,
     handleAuth: () => handleAuth,
@@ -2373,6 +2404,7 @@ var __App = (() => {
     openLoginModal: () => openLoginModal,
     openNoteEditor: () => openNoteEditor,
     openNotePanel: () => openNotePanel,
+    openProfile: () => openProfile,
     openRecordsView: () => openRecordsView,
     openSettingsView: () => openSettingsView,
     openTWCourseAdminView: () => openTWCourseAdminView,
@@ -2477,6 +2509,8 @@ var __App = (() => {
     updateFoundationsAdminSessionQuizField: () => updateFoundationsAdminSessionQuizField,
     updateFoundationsAdminSessionQuizOption: () => updateFoundationsAdminSessionQuizOption,
     updateFoundationsAdminVideoField: () => updateFoundationsAdminVideoField,
+    updateProfileAvatar: () => updateProfileAvatar,
+    updateProfileNotificationBadge: () => updateProfileNotificationBadge,
     updateProgress: () => updateProgress,
     updateRecordAdminBadgePreview: () => updateRecordAdminBadgePreview,
     updateSearchVisibility: () => updateSearchVisibility,
@@ -7169,7 +7203,7 @@ ${titlesToImport.join(", ")}`)) return;
   function positionMiniPlayer() {
     const bar = document.getElementById("media-mini-player");
     const nav = document.querySelector(".nav-tabs");
-    if (bar && nav) bar.style.bottom = nav.getBoundingClientRect().height + "px";
+    if (bar) bar.style.bottom = (nav ? nav.getBoundingClientRect().height : 0) + "px";
   }
   window.addEventListener("resize", positionMiniPlayer);
   function updateMiniPlayerVisibility() {
@@ -9881,6 +9915,7 @@ ${url}`;
     if (guestLine) guestLine.style.display = loggedIn ? "none" : "flex";
     if (logoutBtn) logoutBtn.style.display = loggedIn ? "inline" : "none";
     if (loginBtn) loginBtn.style.display = loggedIn ? "none" : "inline";
+    updateProfileAvatar();
   }
   var pendingAuthAction = null;
   function openLoginModal(reasonMessage, onSuccess) {
@@ -9936,13 +9971,76 @@ ${url}`;
     return { color: "#000000", text: "" };
   }
   var lastMainTabId = "plan";
-  function setHeaderIconSelected(btnId) {
-    document.querySelectorAll(".header-icon-btn").forEach((btn) => btn.classList.remove("selected"));
-    if (btnId) {
-      const btn = document.getElementById(btnId);
-      if (btn) btn.classList.add("selected");
-    }
+  var PROFILE_SECTION_BY_KEY = {
+    "mymargins-header-btn": "mymargins",
+    "records-header-btn": "records",
+    "cords-header-btn": "cords",
+    "settings-gear-btn": "settings"
+  };
+  function setHeaderIconSelected(key) {
+    const section = PROFILE_SECTION_BY_KEY[key] || null;
+    document.body.classList.toggle("profile-open", !!section);
+    const avatar = document.getElementById("profile-header-btn");
+    if (avatar) avatar.classList.toggle("selected", !!section);
+    ["mymargins", "records", "cords"].forEach((name) => {
+      const btn = document.getElementById(`profile-sub-${name}`);
+      if (btn) btn.classList.toggle("active", section === name);
+    });
+    const gear = document.getElementById("settings-gear-btn");
+    if (gear) gear.classList.toggle("selected", section === "settings");
   }
+  function getProfileInitials(name) {
+    const words = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return "";
+    const first = Array.from(words[0])[0] || "";
+    const second = words.length > 1 ? Array.from(words[words.length - 1])[0] || "" : "";
+    return (first + second).toUpperCase();
+  }
+  function updateProfileAvatar() {
+    const initialsEl = document.getElementById("profile-avatar-initials");
+    const guestEl = document.querySelector("#profile-header-btn .profile-avatar-guest");
+    const initials = currentUser ? getProfileInitials(currentUser.cordDisplayName || currentUser.username || currentUser.email) : "";
+    if (initialsEl) {
+      initialsEl.textContent = initials;
+      initialsEl.style.display = initials ? "inline" : "none";
+    }
+    if (guestEl) guestEl.style.display = initials ? "none" : "block";
+  }
+  function openProfile() {
+    if (currentUser) {
+      switchTab("mymargins");
+      return;
+    }
+    openLoginModal("Create an account to get your profile, margin notes, records and cords.");
+    setAuthScreenMode("signup");
+  }
+  function updateProfileNotificationBadge() {
+    const badge = document.getElementById("profile-notification-badge");
+    if (!badge) return;
+    let total = 0;
+    ["records-notification-badge", "cords-notification-badge"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && el.style.display === "flex") total += parseInt(el.textContent, 10) || 0;
+    });
+    if (total > 0) {
+      badge.textContent = total > 99 ? "99+" : String(total);
+      badge.style.display = "flex";
+    } else badge.style.display = "none";
+  }
+  function installProfileBadgeObserver() {
+    if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
+    const hook = () => {
+      const obs = new MutationObserver(updateProfileNotificationBadge);
+      ["records-notification-badge", "cords-notification-badge"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) obs.observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
+      });
+      updateProfileNotificationBadge();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hook);
+    else hook();
+  }
+  installProfileBadgeObserver();
   var NOTE_PANEL_PREFS_KEY = "accordance_note_panel_v1";
   var noteRenderedVerses = [];
   function readNotePanelPrefs() {
@@ -10005,7 +10103,7 @@ ${url}`;
   function resizeNotePanelTo(clientX, clientY) {
     const root = document.documentElement;
     if (isNotePanelSheetLayout()) {
-      const navOffset = 72;
+      const navOffset = 0;
       const h = window.innerHeight - clientY - navOffset;
       if (h < 110) {
         closeNotePanel();
@@ -11532,6 +11630,7 @@ ${text}` : text;
     cordUsernameCache[currentUser.id] = name;
     const usernameEl = document.getElementById("welcome-msg-username");
     if (usernameEl) usernameEl.innerText = currentUser.cordDisplayName || currentUser.username || currentUser.email;
+    updateProfileAvatar();
     statusEl.style.color = "var(--accent-teal)";
     statusEl.innerText = "Saved!";
   }

@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const { loadApp } = require('./helpers/loadApp.js');
 
 const HTML = `
-  <div class="nav-tabs">
+  <div class="header-nav">
     <button class="nav-btn active"><span class="nav-label">Read</span></button>
     <button class="nav-btn"><span class="nav-label">Study</span></button>
   </div>
@@ -19,11 +19,12 @@ const HTML = `
   <div id="study-tab" class="tab-content"></div>
 `;
 
-test('shell.html: Note is gone from the nav bar; only Read and Study remain, Read is the landing tab', () => {
+test('shell.html: Note is gone from the nav; the header holds only Read and Study (plus the Profile avatar); there is no bottom nav bar', () => {
   const shell = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shell.html'), 'utf8');
-  const nav = shell.slice(shell.indexOf('<div class="nav-tabs">'), shell.indexOf('<div id="loader">'));
+  const nav = shell.slice(shell.indexOf('<div class="header-nav">'), shell.indexOf('id="profile-header-btn"'));
   const labels = [...nav.matchAll(/class="nav-label">([^<]+)</g)].map(m => m[1].trim());
   assert.deepStrictEqual(labels, ['Read', 'Study']);
+  assert.ok(!/<div class="nav-tabs">/.test(shell), 'bottom nav bar removed');
   assert.ok(/<div id="plan-tab" class="tab-content active">/.test(shell), 'Read is the landing tab');
   assert.ok(!/<div id="bible-tab" class="tab-content/.test(shell), 'bible-tab is no longer a tab-content');
   const panelStart = shell.indexOf('id="note-panel"');

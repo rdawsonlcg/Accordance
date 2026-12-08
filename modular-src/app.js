@@ -1229,6 +1229,7 @@ export {
       if (guestLine) guestLine.style.display = loggedIn ? 'none' : 'flex';
       if (logoutBtn) logoutBtn.style.display = loggedIn ? 'inline' : 'none';
       if (loginBtn) loginBtn.style.display = loggedIn ? 'none' : 'inline';
+      updateProfileAvatar();
     }
 
     // Holds one callback to resume automatically once login succeeds — e.g.
@@ -1330,13 +1331,87 @@ export {
     // Marks one of the header icon buttons (MyMargins / Records / Cords) as "selected"
     // (scaled up, thicker lines — see .header-icon-btn.selected in the stylesheet) and
     // clears the others. Pass null to clear all three (e.g. when a main tab is shown).
-    function setHeaderIconSelected(btnId) {
-      document.querySelectorAll('.header-icon-btn').forEach(btn => btn.classList.remove('selected'));
-      if (btnId) {
-        const btn = document.getElementById(btnId);
-        if (btn) btn.classList.add('selected');
-      }
+    // My Margins / Records / Cords / Settings live under the Profile avatar now.
+    // The openers for those views still call this with their old header-button
+    // ids; it maps them to a Profile section and updates the avatar highlight,
+    // the sub-tab bar and the account strip. Any other value (or null) means
+    // "not in the Profile area".
+    const PROFILE_SECTION_BY_KEY = {
+      'mymargins-header-btn': 'mymargins',
+      'records-header-btn': 'records',
+      'cords-header-btn': 'cords',
+      'settings-gear-btn': 'settings',
+    };
+    function setHeaderIconSelected(key) {
+      const section = PROFILE_SECTION_BY_KEY[key] || null;
+      document.body.classList.toggle('profile-open', !!section);
+      const avatar = document.getElementById('profile-header-btn');
+      if (avatar) avatar.classList.toggle('selected', !!section);
+      ['mymargins', 'records', 'cords'].forEach(name => {
+        const btn = document.getElementById(`profile-sub-${name}`);
+        if (btn) btn.classList.toggle('active', section === name);
+      });
+      const gear = document.getElementById('settings-gear-btn');
+      if (gear) gear.classList.toggle('selected', section === 'settings');
     }
+
+    // Two initials from a display name ("Jane Doe" -> "JD"); one for a single word.
+    function getProfileInitials(name) {
+      const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+      if (words.length === 0) return '';
+      const first = Array.from(words[0])[0] || '';
+      const second = words.length > 1 ? (Array.from(words[words.length - 1])[0] || '') : '';
+      return (first + second).toUpperCase();
+    }
+
+    // Profile avatar: initials when signed in, a generic person icon for guests.
+    function updateProfileAvatar() {
+      const initialsEl = document.getElementById('profile-avatar-initials');
+      const guestEl = document.querySelector('#profile-header-btn .profile-avatar-guest');
+      const initials = currentUser ? getProfileInitials(currentUser.cordDisplayName || currentUser.username || currentUser.email) : '';
+      if (initialsEl) {
+        initialsEl.textContent = initials;
+        initialsEl.style.display = initials ? 'inline' : 'none';
+      }
+      if (guestEl) guestEl.style.display = initials ? 'none' : 'block';
+    }
+
+    // Header avatar tap: signed-in users land on Profile (My Margins first);
+    // guests get the sign-up form.
+    function openProfile() {
+      if (currentUser) { switchTab('mymargins'); return; }
+      openLoginModal('Create an account to get your profile, margin notes, records and cords.');
+      setAuthScreenMode('signup');
+    }
+
+    // The avatar's badge is the combined "new" count of Records + Cords (each
+    // still shows its own count on its sub-tab). Recomputed whenever either of
+    // those badges changes, so the modules that own them need no changes.
+    function updateProfileNotificationBadge() {
+      const badge = document.getElementById('profile-notification-badge');
+      if (!badge) return;
+      let total = 0;
+      ['records-notification-badge', 'cords-notification-badge'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.style.display === 'flex') total += parseInt(el.textContent, 10) || 0;
+      });
+      if (total > 0) { badge.textContent = total > 99 ? '99+' : String(total); badge.style.display = 'flex'; }
+      else badge.style.display = 'none';
+    }
+    function installProfileBadgeObserver() {
+      if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+      const hook = () => {
+        const obs = new MutationObserver(updateProfileNotificationBadge);
+        ['records-notification-badge', 'cords-notification-badge'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) obs.observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
+        });
+        updateProfileNotificationBadge();
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook);
+      else hook();
+    }
+    installProfileBadgeObserver();
 
     // --- NOTE PANEL ---
     // The Note (verse-by-verse Bible + margin notes) view, docked beside/below
@@ -1402,7 +1477,7 @@ export {
     function resizeNotePanelTo(clientX, clientY) {
       const root = document.documentElement;
       if (isNotePanelSheetLayout()) {
-        const navOffset = 72;
+        const navOffset = 0;
         const h = window.innerHeight - clientY - navOffset;
         if (h < 110) { closeNotePanel(); return null; } // dragged all the way down: dismiss
         const clamped = Math.round(Math.min(Math.max(h, 160), window.innerHeight * 0.85));
@@ -3450,6 +3525,7 @@ export {
       cordUsernameCache[currentUser.id] = name;
       const usernameEl = document.getElementById('welcome-msg-username');
       if (usernameEl) usernameEl.innerText = currentUser.cordDisplayName || currentUser.username || currentUser.email;
+      updateProfileAvatar();
       statusEl.style.color = 'var(--accent-teal)';
       statusEl.innerText = 'Saved!';
     }
@@ -3897,6 +3973,10 @@ export {
 // scope. See build.js, which flattens these onto `window` after bundling.
 // ----------------------------------------------------------------------------
 export {
+  openProfile,
+  getProfileInitials,
+  updateProfileAvatar,
+  updateProfileNotificationBadge,
   openNoteEditor,
   collapseNoteIfEmpty,
   noteJotSelectRow,

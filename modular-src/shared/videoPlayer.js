@@ -301,8 +301,10 @@ import { twBibleCourseData, markTWLessonComplete } from './twBibleCourse.js';
 
     export function positionMiniPlayer() {
       const bar = document.getElementById('media-mini-player');
+      // The bottom nav bar is gone (navigation lives in the header now), but
+      // keep honoring one if a layout ever brings it back.
       const nav = document.querySelector('.nav-tabs');
-      if (bar && nav) bar.style.bottom = nav.getBoundingClientRect().height + 'px';
+      if (bar) bar.style.bottom = (nav ? nav.getBoundingClientRect().height : 0) + 'px';
     }
     window.addEventListener('resize', positionMiniPlayer);
 
