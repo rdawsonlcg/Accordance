@@ -437,28 +437,79 @@
     }
 
     /* Note panel (formerly the Bible/Note nav tab). Desktop: docked to the right
-       edge, page content shifts left to make room. Phones: bottom sheet above
-       the nav bar. The panel scrolls internally; nothing here touches the
-       Bible grid itself except hiding the Church Resources column, which
-       doesn't fit a narrow panel. */
+       edge (width resizable by dragging its left edge), page content shifts
+       left to make room. Phones: bottom sheet above the nav bar (height
+       resizable by dragging the grabber; dragging it all the way down
+       dismisses it). Verses show full-width with each note stacked beneath. */
     .note-panel { display: none; position: fixed; z-index: 950; background: var(--card-bg); border: 1px solid var(--border-color); box-shadow: 0 4px 24px rgba(0,0,0,0.18); flex-direction: column; box-sizing: border-box;
-      top: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); width: min(460px, 42vw); border-radius: 0; }
-    .note-panel.open { display: flex; }
+      top: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); width: var(--note-panel-width, min(460px, 42vw)); border-radius: 0; }
+    .note-panel.open { display: flex; animation: noteSlideIn 0.22s ease-out; }
+    @keyframes noteSlideIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+    @keyframes noteSlideUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .note-panel.open { animation: none; } }
+    .note-panel-resize { position: absolute; top: 0; bottom: 0; left: -4px; width: 10px; cursor: col-resize; z-index: 3; touch-action: none; }
+    .note-panel-resize:hover, body.note-panel-resizing .note-panel-resize { background: linear-gradient(90deg, transparent 3px, rgba(99,102,241,0.55) 3px, rgba(99,102,241,0.55) 7px, transparent 7px); }
+    body.note-panel-resizing { user-select: none; cursor: col-resize; }
     .note-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border-color); font-family: var(--font-heading); font-weight: 700; color: var(--text-main); flex-shrink: 0; }
+    .note-panel-hint { font-weight: 400; font-size: 11px; color: var(--text-muted); margin-left: 6px; }
     .note-panel-close { background: transparent; border: none; font-size: 26px; line-height: 1; cursor: pointer; color: var(--text-muted); padding: 0 6px; }
     .note-panel-close:hover { color: var(--primary-color); }
-    #bible-tab.note-panel-body { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 14px 24px; background: transparent; }
-    #bible-tab.note-panel-body .bible-grid { grid-template-columns: 1.2fr 1fr 0fr 44px; gap: 8px; }
-    #bible-tab.note-panel-body .bible-grid.collapse-notes { grid-template-columns: 1.2fr 0fr 0fr 44px; }
+    #bible-tab.note-panel-body { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 14px 24px; background: transparent; }
+    /* The Margin Notes / Church Resources toggles don't apply inside the panel. */
+    #bible-tab.note-panel-body .margin-title { display: none; }
     #bible-tab.note-panel-body .church-resource-column-cell { display: none !important; }
-    body.note-panel-open .container { padding-right: calc(min(460px, 42vw) + var(--spacing-md)); }
-    .note-fab { display: none; position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 940; align-items: center; gap: 6px; padding: 10px 16px; border: none; border-radius: 999px; cursor: pointer; color: #fff; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); box-shadow: 0 4px 14px rgba(99,102,241,0.45); font-family: var(--font-heading); font-weight: 600; font-size: 14px; }
+    /* Sticky, compact book/chapter navigation. */
+    #bible-tab.note-panel-body .controls-row { padding-top: 10px; }
+    #bible-tab.note-panel-body #bible-book-chapter-row { position: sticky; top: 0; z-index: 2; background: var(--card-bg); padding-top: 6px; }
+    #bible-tab.note-panel-body #bible-book-chapter-row > div { flex-direction: row !important; flex-wrap: wrap; justify-content: center; gap: 6px !important; padding-bottom: 6px !important; }
+    #bible-tab.note-panel-body #bible-book-chapter-row select { font-size: 15px !important; }
+    /* Quick-jot box */
+    .note-jot { display: none; padding: 8px 0 4px; border-bottom: 1px solid var(--border-color); }
+    #bible-tab.note-panel-body .note-jot { display: block; }
+    .note-jot-row { display: flex; gap: 6px; align-items: stretch; }
+    .note-jot-row select { flex: 0 0 auto; font-size: 12px; max-width: 96px; }
+    .note-jot-row textarea { flex: 1 1 auto; min-width: 0; min-height: 36px; resize: vertical; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: var(--border-radius); background: var(--card-bg); color: var(--text-main); }
+    .note-jot-btn { width: auto; padding: 4px 12px; font-size: 13px; }
+    .note-chapter-notes { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+    .note-chapter-notes summary { cursor: pointer; padding: 2px 0; }
+    .chapter-note-item { display: block; width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px dashed var(--border-color); padding: 5px 2px; cursor: pointer; color: var(--text-main); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; }
+    .chapter-note-item:hover { color: var(--primary-color); }
+    .chapter-note-empty { padding: 4px 2px; font-style: italic; }
+    /* Stacked layout: verse text full width, note directly beneath it. */
+    #bible-tab.note-panel-body .bible-grid,
+    #bible-tab.note-panel-body .bible-grid.collapse-notes,
+    #bible-tab.note-panel-body .bible-grid.collapse-resources,
+    #bible-tab.note-panel-body .bible-grid.collapse-notes.collapse-resources { grid-template-columns: minmax(0, 1fr) 34px; gap: 0 6px; padding-top: 6px; }
+    #bible-tab.note-panel-body .verse-row { grid-column: 1; font-size: 17px; padding: 8px 0 2px; }
+    #bible-tab.note-panel-body .verse-share-cell { grid-column: 2; align-items: flex-start; padding-top: 8px; }
+    #bible-tab.note-panel-body .margin-note-card:not(.church-resource-column-cell),
+    #bible-tab.note-panel-body .bible-grid.collapse-notes .margin-note-card:not(.church-resource-column-cell) { grid-column: 1 / -1; display: block !important; padding: 0 0 6px; }
+    /* Verse with no note yet: just a small "+ Add note" button. */
+    .add-note-btn { display: none; background: transparent; border: none; padding: 2px 0; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; color: var(--text-muted); }
+    .add-note-btn:hover { color: var(--primary-color); }
+    .margin-note-card.note-empty .add-note-btn { display: inline-block; }
+    .margin-note-card.note-empty .note-editor { display: none; }
+    .note-editor .margin-note-header { justify-content: flex-end; gap: 8px; margin-bottom: 2px; }
+    .note-editor textarea { border: 1px solid var(--border-color) !important; border-radius: var(--border-radius) !important; min-height: 54px; }
+    /* Highlight color: a small dot instead of a labeled dropdown. */
+    .note-color-dot { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid var(--border-color); cursor: pointer; color: #222; }
+    .note-color-dot option { color: #222; background: #fff; }
+    body.note-panel-open .container { padding-right: calc(var(--note-panel-width, min(460px, 42vw)) + var(--spacing-md)); }
+    /* Reopen control: a slim tab on the right edge (desktop) / a pill (phones). */
+    .note-fab { display: none; position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 940; align-items: center; gap: 6px; padding: 14px 8px; border: none; border-radius: 12px 0 0 12px; cursor: pointer; color: #fff; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); box-shadow: -2px 2px 12px rgba(99,102,241,0.4); font-family: var(--font-heading); font-weight: 600; font-size: 13px; writing-mode: vertical-rl; }
     .note-fab-icon { width: 18px; height: 18px; filter: brightness(0) invert(1); }
     body.note-fab-visible:not(.note-panel-open) .note-fab { display: inline-flex; }
+    .scripture-note-btn { background: transparent; border: none; cursor: pointer; color: var(--primary-color); font-size: 0.85em; padding: 0 4px; vertical-align: baseline; opacity: 0.75; }
+    .scripture-note-btn:hover { opacity: 1; }
     @media (max-width: 900px) {
-      .note-panel { top: auto; left: 0; right: 0; width: 100%; height: 55dvh; border-radius: 16px 16px 0 0; }
+      .note-panel { top: auto; left: 0; right: 0; width: 100%; height: var(--note-panel-height, 55dvh); border-radius: 16px 16px 0 0; }
+      .note-panel.open { animation-name: noteSlideUp; }
+      .note-panel-resize { top: -6px; bottom: auto; left: 0; right: 0; width: auto; height: 20px; cursor: row-resize; background: none !important; }
+      .note-panel-resize::after { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--border-color); }
       body.note-panel-open .container { padding-right: var(--spacing-md); }
-      body.note-panel-open { padding-bottom: calc(55dvh + 80px + env(safe-area-inset-bottom)); }
+      body.note-panel-open { padding-bottom: calc(var(--note-panel-height, 55dvh) + 80px + env(safe-area-inset-bottom)); }
+      .note-fab { right: 16px; top: auto; bottom: calc(84px + env(safe-area-inset-bottom)); transform: none; writing-mode: horizontal-tb; border-radius: 999px; padding: 10px 16px; box-shadow: 0 4px 14px rgba(99,102,241,0.45); }
+      .note-panel-hint { display: none; }
     }
 
     /* Daily Reading gets the same treatment, but scoped to just that view
@@ -1378,9 +1429,10 @@
            opened from the Read and Study tabs (and My Margins) via #note-fab, and
            stays open while the user moves between tabs. -->
       <div id="note-panel" class="note-panel" role="complementary" aria-label="Notes">
+        <div id="note-panel-resize" class="note-panel-resize" role="separator" title="Drag to resize"></div>
         <div class="note-panel-header">
-          <span class="note-panel-title">Note</span>
-          <button type="button" class="note-panel-close" onclick="closeNotePanel()" aria-label="Close notes" title="Close">&times;</button>
+          <span class="note-panel-title">Note <span class="note-panel-hint">press N</span></span>
+          <button type="button" class="note-panel-close" onclick="closeNotePanel()" aria-label="Close notes (Esc)" title="Close (Esc)">&times;</button>
         </div>
       <div id="bible-tab" class="note-panel-body">
         <div class="controls-row">
@@ -1393,12 +1445,23 @@
              so the book/chapter <select> elements it holds stay the SAME DOM nodes
              across re-renders — see renderBibleControlsRow(). -->
         <div id="bible-book-chapter-row"></div>
+        <div id="note-jot" class="note-jot">
+          <div class="note-jot-row">
+            <select id="note-jot-verse" aria-label="Verse to add the note to"></select>
+            <textarea id="note-jot-text" rows="2" placeholder="Jot a thought&hellip;" onkeydown="if ((event.ctrlKey || event.metaKey) &amp;&amp; event.key === 'Enter') { event.preventDefault(); submitNoteJot(); }"></textarea>
+            <button type="button" class="btn note-jot-btn" onclick="submitNoteJot()">Add</button>
+          </div>
+          <details class="note-chapter-notes">
+            <summary>Notes in this chapter (<span id="note-chapter-notes-count">0</span>)</summary>
+            <div id="note-chapter-notes-list"></div>
+          </details>
+        </div>
         <div id="bible-text"></div>
         <div id="pagination-area" class="pagination"></div>
       </div>
 
       </div>
-      <button type="button" id="note-fab" class="note-fab" onclick="openNotePanel()" title="Open Note" aria-label="Open Note">
+      <button type="button" id="note-fab" class="note-fab" onclick="openNotePanel()" title="Open Note (N)" aria-label="Open Note">
         <img src="https://ndjyjqubaxldzimoagfl.supabase.co/storage/v1/object/public/Assets/Images/notes-icon.png" alt="" class="note-fab-icon">
         <span>Note</span>
       </button>

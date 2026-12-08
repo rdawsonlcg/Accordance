@@ -43,7 +43,8 @@ import {
 import {
   escapeHtml, fixMojibakeText, currentUser, loadChapterByReference,
   shareFoundationsClass, shareFoundationsSession, switchStudySubTab, switchTab,
-  updateStudyNotificationBadges, BIBLE_STUDIES_BOOK_ORDER
+  updateStudyNotificationBadges, BIBLE_STUDIES_BOOK_ORDER,
+  openNoteEditor, noteJotSelectRow
 } from '../app.js';
 
     export function openFoundationsVideoPlayer(classId, sessionIdx, startVIdx) {
@@ -739,7 +740,7 @@ import {
       const escaped = names
         .sort((a, b) => b.length - a.length)
         .map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-      _foundationsScriptureRegexCache = new RegExp(`\\b(${escaped.join('|')})\\s+(\\d{1,3}):(\\d{1,3})(?:[-–]\\d{1,3})?\\b`, 'gi');
+      _foundationsScriptureRegexCache = new RegExp(`\\b(${escaped.join('|')})\\s+(\\d{1,3}):(\\d{1,3})(?:[-–](\\d{1,3}))?\\b`, 'gi');
       return _foundationsScriptureRegexCache;
     }
 
@@ -750,15 +751,15 @@ import {
       const parts = html.split(/(<a\b[^>]*>[\s\S]*?<\/a>)/i);
       return parts.map(part => {
         if (/^<a\b/i.test(part)) return part;
-        return part.replace(getFoundationsScriptureRegex(), (match, bookMatch, chapter, verse) => {
+        return part.replace(getFoundationsScriptureRegex(), (match, bookMatch, chapter, verse, endVerse) => {
           // "Psalm" isn't itself in BIBLE_STUDIES_BOOK_ORDER (only the
           // canonical plural "Psalms" is) — map it across so the link still
           // points at the real book verses are actually keyed under.
           const canonicalBook = BIBLE_STUDIES_BOOK_ORDER.find(b => b.toLowerCase() === bookMatch.toLowerCase())
             || (bookMatch.toLowerCase() === 'psalm' ? 'Psalms' : null);
           if (!canonicalBook) return match;
-          const targetRef = `${canonicalBook} ${chapter}:${verse}`.replace(/'/g, "\\'");
-          return `<strong><a href="javascript:void(0)" class="foundations-scripture-link" onclick="navigateToVerseReference('${targetRef}')">${match}</a></strong>`;
+          const targetRef = `${canonicalBook} ${chapter}:${verse}${endVerse ? '-' + endVerse : ''}`.replace(/'/g, "\\'");
+          return `<strong><a href="javascript:void(0)" class="foundations-scripture-link" onclick="navigateToVerseReference('${targetRef}')">${match}</a></strong><button type="button" class="scripture-note-btn" title="Take a note on this verse" aria-label="Take a note on this verse" onclick="navigateToVerseReference('${targetRef}', true)">&#9998;</button>`;
         });
       }).join('');
     }
@@ -960,25 +961,45 @@ import {
     // verse link uses (see applyPendingShareTarget's 'ref' handling above),
     // reused here so a scripture reference clicked from Foundations content
     // lands in exactly the same place a shared-link recipient would.
-    export async function navigateToVerseReference(ref) {
+    // Opens the Note panel on a verse (or a verse range like "John 3:16-18"),
+    // flashing the verse(s). With focusNote (the pencil button next to scripture
+    // links), also opens that verse's note editor — for signed-in users only, so
+    // a plain click never throws a sign-in prompt at a guest.
+    export async function navigateToVerseReference(ref, focusNote) {
       if (!ref) return;
-      const lastSpace = ref.lastIndexOf(' ');
+      const rangeMatch = ref.match(/^(.*:)(\d+)[-\u2013](\d+)$/);
+      const baseRef = rangeMatch ? rangeMatch[1] + rangeMatch[2] : ref;
+      const rangeEnd = rangeMatch ? parseInt(rangeMatch[3], 10) : null;
+      const lastSpace = baseRef.lastIndexOf(' ');
       const chapterOnly = lastSpace !== -1
-        ? ref.substring(0, lastSpace) + ' ' + ref.substring(lastSpace + 1).split(':')[0]
-        : ref;
+        ? baseRef.substring(0, lastSpace) + ' ' + baseRef.substring(lastSpace + 1).split(':')[0]
+        : baseRef;
 
       switchTab('bible');
       await loadChapterByReference(chapterOnly);
 
-      const matched = currentBibleVerses.find(v => v.reference === ref);
+      const matched = currentBibleVerses.find(v => v.reference === baseRef);
       if (matched) {
         setTimeout(() => {
-          const el = document.getElementById(`verse-row-${matched.rowIndex}`);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.classList.add('share-highlight');
-            setTimeout(() => el.classList.remove('share-highlight'), 2000);
+          const els = [document.getElementById(`verse-row-${matched.rowIndex}`)];
+          if (rangeEnd) {
+            const prefix = baseRef.substring(0, baseRef.lastIndexOf(':') + 1);
+            const start = parseInt(baseRef.substring(baseRef.lastIndexOf(':') + 1), 10);
+            for (let n = start + 1; n <= rangeEnd; n++) {
+              const rv = currentBibleVerses.find(v => v.reference === prefix + n);
+              if (rv) els.push(document.getElementById(`verse-row-${rv.rowIndex}`));
+            }
           }
+          const real = els.filter(Boolean);
+          if (real.length) {
+            if (real[0].scrollIntoView) real[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            real.forEach(el => {
+              el.classList.add('share-highlight');
+              setTimeout(() => el.classList.remove('share-highlight'), 2000);
+            });
+          }
+          if (focusNote && currentUser) openNoteEditor(matched.rowIndex);
+          else noteJotSelectRow(matched.rowIndex);
         }, 300);
       }
     }

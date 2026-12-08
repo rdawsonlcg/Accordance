@@ -437,28 +437,79 @@
     }
 
     /* Note panel (formerly the Bible/Note nav tab). Desktop: docked to the right
-       edge, page content shifts left to make room. Phones: bottom sheet above
-       the nav bar. The panel scrolls internally; nothing here touches the
-       Bible grid itself except hiding the Church Resources column, which
-       doesn't fit a narrow panel. */
+       edge (width resizable by dragging its left edge), page content shifts
+       left to make room. Phones: bottom sheet above the nav bar (height
+       resizable by dragging the grabber; dragging it all the way down
+       dismisses it). Verses show full-width with each note stacked beneath. */
     .note-panel { display: none; position: fixed; z-index: 950; background: var(--card-bg); border: 1px solid var(--border-color); box-shadow: 0 4px 24px rgba(0,0,0,0.18); flex-direction: column; box-sizing: border-box;
-      top: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); width: min(460px, 42vw); border-radius: 0; }
-    .note-panel.open { display: flex; }
+      top: 0; right: 0; bottom: calc(72px + env(safe-area-inset-bottom)); width: var(--note-panel-width, min(460px, 42vw)); border-radius: 0; }
+    .note-panel.open { display: flex; animation: noteSlideIn 0.22s ease-out; }
+    @keyframes noteSlideIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+    @keyframes noteSlideUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .note-panel.open { animation: none; } }
+    .note-panel-resize { position: absolute; top: 0; bottom: 0; left: -4px; width: 10px; cursor: col-resize; z-index: 3; touch-action: none; }
+    .note-panel-resize:hover, body.note-panel-resizing .note-panel-resize { background: linear-gradient(90deg, transparent 3px, rgba(99,102,241,0.55) 3px, rgba(99,102,241,0.55) 7px, transparent 7px); }
+    body.note-panel-resizing { user-select: none; cursor: col-resize; }
     .note-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border-color); font-family: var(--font-heading); font-weight: 700; color: var(--text-main); flex-shrink: 0; }
+    .note-panel-hint { font-weight: 400; font-size: 11px; color: var(--text-muted); margin-left: 6px; }
     .note-panel-close { background: transparent; border: none; font-size: 26px; line-height: 1; cursor: pointer; color: var(--text-muted); padding: 0 6px; }
     .note-panel-close:hover { color: var(--primary-color); }
-    #bible-tab.note-panel-body { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 14px 24px; background: transparent; }
-    #bible-tab.note-panel-body .bible-grid { grid-template-columns: 1.2fr 1fr 0fr 44px; gap: 8px; }
-    #bible-tab.note-panel-body .bible-grid.collapse-notes { grid-template-columns: 1.2fr 0fr 0fr 44px; }
+    #bible-tab.note-panel-body { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 14px 24px; background: transparent; }
+    /* The Margin Notes / Church Resources toggles don't apply inside the panel. */
+    #bible-tab.note-panel-body .margin-title { display: none; }
     #bible-tab.note-panel-body .church-resource-column-cell { display: none !important; }
-    body.note-panel-open .container { padding-right: calc(min(460px, 42vw) + var(--spacing-md)); }
-    .note-fab { display: none; position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 940; align-items: center; gap: 6px; padding: 10px 16px; border: none; border-radius: 999px; cursor: pointer; color: #fff; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); box-shadow: 0 4px 14px rgba(99,102,241,0.45); font-family: var(--font-heading); font-weight: 600; font-size: 14px; }
+    /* Sticky, compact book/chapter navigation. */
+    #bible-tab.note-panel-body .controls-row { padding-top: 10px; }
+    #bible-tab.note-panel-body #bible-book-chapter-row { position: sticky; top: 0; z-index: 2; background: var(--card-bg); padding-top: 6px; }
+    #bible-tab.note-panel-body #bible-book-chapter-row > div { flex-direction: row !important; flex-wrap: wrap; justify-content: center; gap: 6px !important; padding-bottom: 6px !important; }
+    #bible-tab.note-panel-body #bible-book-chapter-row select { font-size: 15px !important; }
+    /* Quick-jot box */
+    .note-jot { display: none; padding: 8px 0 4px; border-bottom: 1px solid var(--border-color); }
+    #bible-tab.note-panel-body .note-jot { display: block; }
+    .note-jot-row { display: flex; gap: 6px; align-items: stretch; }
+    .note-jot-row select { flex: 0 0 auto; font-size: 12px; max-width: 96px; }
+    .note-jot-row textarea { flex: 1 1 auto; min-width: 0; min-height: 36px; resize: vertical; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: var(--border-radius); background: var(--card-bg); color: var(--text-main); }
+    .note-jot-btn { width: auto; padding: 4px 12px; font-size: 13px; }
+    .note-chapter-notes { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+    .note-chapter-notes summary { cursor: pointer; padding: 2px 0; }
+    .chapter-note-item { display: block; width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px dashed var(--border-color); padding: 5px 2px; cursor: pointer; color: var(--text-main); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; }
+    .chapter-note-item:hover { color: var(--primary-color); }
+    .chapter-note-empty { padding: 4px 2px; font-style: italic; }
+    /* Stacked layout: verse text full width, note directly beneath it. */
+    #bible-tab.note-panel-body .bible-grid,
+    #bible-tab.note-panel-body .bible-grid.collapse-notes,
+    #bible-tab.note-panel-body .bible-grid.collapse-resources,
+    #bible-tab.note-panel-body .bible-grid.collapse-notes.collapse-resources { grid-template-columns: minmax(0, 1fr) 34px; gap: 0 6px; padding-top: 6px; }
+    #bible-tab.note-panel-body .verse-row { grid-column: 1; font-size: 17px; padding: 8px 0 2px; }
+    #bible-tab.note-panel-body .verse-share-cell { grid-column: 2; align-items: flex-start; padding-top: 8px; }
+    #bible-tab.note-panel-body .margin-note-card:not(.church-resource-column-cell),
+    #bible-tab.note-panel-body .bible-grid.collapse-notes .margin-note-card:not(.church-resource-column-cell) { grid-column: 1 / -1; display: block !important; padding: 0 0 6px; }
+    /* Verse with no note yet: just a small "+ Add note" button. */
+    .add-note-btn { display: none; background: transparent; border: none; padding: 2px 0; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; color: var(--text-muted); }
+    .add-note-btn:hover { color: var(--primary-color); }
+    .margin-note-card.note-empty .add-note-btn { display: inline-block; }
+    .margin-note-card.note-empty .note-editor { display: none; }
+    .note-editor .margin-note-header { justify-content: flex-end; gap: 8px; margin-bottom: 2px; }
+    .note-editor textarea { border: 1px solid var(--border-color) !important; border-radius: var(--border-radius) !important; min-height: 54px; }
+    /* Highlight color: a small dot instead of a labeled dropdown. */
+    .note-color-dot { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid var(--border-color); cursor: pointer; color: #222; }
+    .note-color-dot option { color: #222; background: #fff; }
+    body.note-panel-open .container { padding-right: calc(var(--note-panel-width, min(460px, 42vw)) + var(--spacing-md)); }
+    /* Reopen control: a slim tab on the right edge (desktop) / a pill (phones). */
+    .note-fab { display: none; position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 940; align-items: center; gap: 6px; padding: 14px 8px; border: none; border-radius: 12px 0 0 12px; cursor: pointer; color: #fff; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); box-shadow: -2px 2px 12px rgba(99,102,241,0.4); font-family: var(--font-heading); font-weight: 600; font-size: 13px; writing-mode: vertical-rl; }
     .note-fab-icon { width: 18px; height: 18px; filter: brightness(0) invert(1); }
     body.note-fab-visible:not(.note-panel-open) .note-fab { display: inline-flex; }
+    .scripture-note-btn { background: transparent; border: none; cursor: pointer; color: var(--primary-color); font-size: 0.85em; padding: 0 4px; vertical-align: baseline; opacity: 0.75; }
+    .scripture-note-btn:hover { opacity: 1; }
     @media (max-width: 900px) {
-      .note-panel { top: auto; left: 0; right: 0; width: 100%; height: 55dvh; border-radius: 16px 16px 0 0; }
+      .note-panel { top: auto; left: 0; right: 0; width: 100%; height: var(--note-panel-height, 55dvh); border-radius: 16px 16px 0 0; }
+      .note-panel.open { animation-name: noteSlideUp; }
+      .note-panel-resize { top: -6px; bottom: auto; left: 0; right: 0; width: auto; height: 20px; cursor: row-resize; background: none !important; }
+      .note-panel-resize::after { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--border-color); }
       body.note-panel-open .container { padding-right: var(--spacing-md); }
-      body.note-panel-open { padding-bottom: calc(55dvh + 80px + env(safe-area-inset-bottom)); }
+      body.note-panel-open { padding-bottom: calc(var(--note-panel-height, 55dvh) + 80px + env(safe-area-inset-bottom)); }
+      .note-fab { right: 16px; top: auto; bottom: calc(84px + env(safe-area-inset-bottom)); transform: none; writing-mode: horizontal-tb; border-radius: 999px; padding: 10px 16px; box-shadow: 0 4px 14px rgba(99,102,241,0.45); }
+      .note-panel-hint { display: none; }
     }
 
     /* Daily Reading gets the same treatment, but scoped to just that view
@@ -1378,9 +1429,10 @@
            opened from the Read and Study tabs (and My Margins) via #note-fab, and
            stays open while the user moves between tabs. -->
       <div id="note-panel" class="note-panel" role="complementary" aria-label="Notes">
+        <div id="note-panel-resize" class="note-panel-resize" role="separator" title="Drag to resize"></div>
         <div class="note-panel-header">
-          <span class="note-panel-title">Note</span>
-          <button type="button" class="note-panel-close" onclick="closeNotePanel()" aria-label="Close notes" title="Close">&times;</button>
+          <span class="note-panel-title">Note <span class="note-panel-hint">press N</span></span>
+          <button type="button" class="note-panel-close" onclick="closeNotePanel()" aria-label="Close notes (Esc)" title="Close (Esc)">&times;</button>
         </div>
       <div id="bible-tab" class="note-panel-body">
         <div class="controls-row">
@@ -1393,12 +1445,23 @@
              so the book/chapter <select> elements it holds stay the SAME DOM nodes
              across re-renders — see renderBibleControlsRow(). -->
         <div id="bible-book-chapter-row"></div>
+        <div id="note-jot" class="note-jot">
+          <div class="note-jot-row">
+            <select id="note-jot-verse" aria-label="Verse to add the note to"></select>
+            <textarea id="note-jot-text" rows="2" placeholder="Jot a thought&hellip;" onkeydown="if ((event.ctrlKey || event.metaKey) &amp;&amp; event.key === 'Enter') { event.preventDefault(); submitNoteJot(); }"></textarea>
+            <button type="button" class="btn note-jot-btn" onclick="submitNoteJot()">Add</button>
+          </div>
+          <details class="note-chapter-notes">
+            <summary>Notes in this chapter (<span id="note-chapter-notes-count">0</span>)</summary>
+            <div id="note-chapter-notes-list"></div>
+          </details>
+        </div>
         <div id="bible-text"></div>
         <div id="pagination-area" class="pagination"></div>
       </div>
 
       </div>
-      <button type="button" id="note-fab" class="note-fab" onclick="openNotePanel()" title="Open Note" aria-label="Open Note">
+      <button type="button" id="note-fab" class="note-fab" onclick="openNotePanel()" title="Open Note (N)" aria-label="Open Note">
         <img src="https://ndjyjqubaxldzimoagfl.supabase.co/storage/v1/object/public/Assets/Images/notes-icon.png" alt="" class="note-fab-icon">
         <span>Note</span>
       </button>
@@ -2211,6 +2274,7 @@ var __App = (() => {
     closeTWCourseAdminView: () => closeTWCourseAdminView,
     closeTWCourseCompletionModal: () => closeTWCourseCompletionModal,
     closeTWModule: () => closeTWModule,
+    collapseNoteIfEmpty: () => collapseNoteIfEmpty,
     confirmDeleteAccount: () => confirmDeleteAccount,
     confirmRestartPlan: () => confirmRestartPlan,
     continueAfterFsvKnowledgeCheck: () => continueAfterFsvKnowledgeCheck,
@@ -2285,6 +2349,7 @@ var __App = (() => {
     importHardcodedTWCourseToDB: () => importHardcodedTWCourseToDB,
     initAudio: () => initAudio,
     isNotePanelOpen: () => isNotePanelOpen,
+    jumpToNoteVerse: () => jumpToNoteVerse,
     jumpToPlanDay: () => jumpToPlanDay,
     lastMainTabId: () => lastMainTabId,
     linkifyMessageContent: () => linkifyMessageContent,
@@ -2296,6 +2361,7 @@ var __App = (() => {
     navigateChapter: () => navigateChapter,
     navigateToVerseReference: () => navigateToVerseReference,
     normalizeTWLessonQuizzes: () => normalizeTWLessonQuizzes2,
+    noteJotSelectRow: () => noteJotSelectRow,
     openBookAdminView: () => openBookAdminView,
     openBookVideoPlayer: () => openBookVideoPlayer,
     openChurchResourceVideo: () => openChurchResourceVideo,
@@ -2305,6 +2371,7 @@ var __App = (() => {
     openFoundationsItem: () => openFoundationsItem,
     openFoundationsVideoPlayer: () => openFoundationsVideoPlayer,
     openLoginModal: () => openLoginModal,
+    openNoteEditor: () => openNoteEditor,
     openNotePanel: () => openNotePanel,
     openRecordsView: () => openRecordsView,
     openSettingsView: () => openSettingsView,
@@ -2374,6 +2441,7 @@ var __App = (() => {
     startEditChurchResource: () => startEditChurchResource,
     stopMiniPlayerMedia: () => stopMiniPlayerMedia,
     submitNewCord: () => submitNewCord,
+    submitNoteJot: () => submitNoteJot,
     switchPlanSubTab: () => switchPlanSubTab,
     switchStudySubTab: () => switchStudySubTab,
     switchTab: () => switchTab,
@@ -4254,18 +4322,18 @@ ${titlesToImport.join(", ")}`)) return;
     const names = BIBLE_STUDIES_BOOK_ORDER.slice();
     names.push("Psalm");
     const escaped = names.sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-    _foundationsScriptureRegexCache = new RegExp(`\\b(${escaped.join("|")})\\s+(\\d{1,3}):(\\d{1,3})(?:[-\u2013]\\d{1,3})?\\b`, "gi");
+    _foundationsScriptureRegexCache = new RegExp(`\\b(${escaped.join("|")})\\s+(\\d{1,3}):(\\d{1,3})(?:[-\u2013](\\d{1,3}))?\\b`, "gi");
     return _foundationsScriptureRegexCache;
   }
   function linkifyScriptureReferences(html) {
     const parts = html.split(/(<a\b[^>]*>[\s\S]*?<\/a>)/i);
     return parts.map((part) => {
       if (/^<a\b/i.test(part)) return part;
-      return part.replace(getFoundationsScriptureRegex(), (match, bookMatch, chapter, verse) => {
+      return part.replace(getFoundationsScriptureRegex(), (match, bookMatch, chapter, verse, endVerse) => {
         const canonicalBook = BIBLE_STUDIES_BOOK_ORDER.find((b) => b.toLowerCase() === bookMatch.toLowerCase()) || (bookMatch.toLowerCase() === "psalm" ? "Psalms" : null);
         if (!canonicalBook) return match;
-        const targetRef = `${canonicalBook} ${chapter}:${verse}`.replace(/'/g, "\\'");
-        return `<strong><a href="javascript:void(0)" class="foundations-scripture-link" onclick="navigateToVerseReference('${targetRef}')">${match}</a></strong>`;
+        const targetRef = `${canonicalBook} ${chapter}:${verse}${endVerse ? "-" + endVerse : ""}`.replace(/'/g, "\\'");
+        return `<strong><a href="javascript:void(0)" class="foundations-scripture-link" onclick="navigateToVerseReference('${targetRef}')">${match}</a></strong><button type="button" class="scripture-note-btn" title="Take a note on this verse" aria-label="Take a note on this verse" onclick="navigateToVerseReference('${targetRef}', true)">&#9998;</button>`;
       });
     }).join("");
   }
@@ -4379,21 +4447,37 @@ ${titlesToImport.join(", ")}`)) return;
       (value) => updateFoundationsAdminSessionField(idx, "content", value)
     );
   }
-  async function navigateToVerseReference(ref) {
+  async function navigateToVerseReference(ref, focusNote) {
     if (!ref) return;
-    const lastSpace = ref.lastIndexOf(" ");
-    const chapterOnly = lastSpace !== -1 ? ref.substring(0, lastSpace) + " " + ref.substring(lastSpace + 1).split(":")[0] : ref;
+    const rangeMatch = ref.match(/^(.*:)(\d+)[-\u2013](\d+)$/);
+    const baseRef = rangeMatch ? rangeMatch[1] + rangeMatch[2] : ref;
+    const rangeEnd = rangeMatch ? parseInt(rangeMatch[3], 10) : null;
+    const lastSpace = baseRef.lastIndexOf(" ");
+    const chapterOnly = lastSpace !== -1 ? baseRef.substring(0, lastSpace) + " " + baseRef.substring(lastSpace + 1).split(":")[0] : baseRef;
     switchTab("bible");
     await loadChapterByReference(chapterOnly);
-    const matched = currentBibleVerses.find((v) => v.reference === ref);
+    const matched = currentBibleVerses.find((v) => v.reference === baseRef);
     if (matched) {
       setTimeout(() => {
-        const el = document.getElementById(`verse-row-${matched.rowIndex}`);
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
-          el.classList.add("share-highlight");
-          setTimeout(() => el.classList.remove("share-highlight"), 2e3);
+        const els = [document.getElementById(`verse-row-${matched.rowIndex}`)];
+        if (rangeEnd) {
+          const prefix = baseRef.substring(0, baseRef.lastIndexOf(":") + 1);
+          const start = parseInt(baseRef.substring(baseRef.lastIndexOf(":") + 1), 10);
+          for (let n = start + 1; n <= rangeEnd; n++) {
+            const rv = currentBibleVerses.find((v) => v.reference === prefix + n);
+            if (rv) els.push(document.getElementById(`verse-row-${rv.rowIndex}`));
+          }
         }
+        const real = els.filter(Boolean);
+        if (real.length) {
+          if (real[0].scrollIntoView) real[0].scrollIntoView({ behavior: "smooth", block: "center" });
+          real.forEach((el) => {
+            el.classList.add("share-highlight");
+            setTimeout(() => el.classList.remove("share-highlight"), 2e3);
+          });
+        }
+        if (focusNote && currentUser) openNoteEditor(matched.rowIndex);
+        else noteJotSelectRow(matched.rowIndex);
       }, 300);
     }
   }
@@ -9859,6 +9943,35 @@ ${url}`;
       if (btn) btn.classList.add("selected");
     }
   }
+  var NOTE_PANEL_PREFS_KEY = "accordance_note_panel_v1";
+  var noteRenderedVerses = [];
+  function readNotePanelPrefs() {
+    try {
+      return JSON.parse(localStorage.getItem(NOTE_PANEL_PREFS_KEY)) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function writeNotePanelPrefs(patch) {
+    try {
+      localStorage.setItem(NOTE_PANEL_PREFS_KEY, JSON.stringify({ ...readNotePanelPrefs(), ...patch }));
+    } catch (e) {
+    }
+  }
+  function getRememberedNoteChapter() {
+    const saved = readNotePanelPrefs().chapter;
+    if (typeof saved === "string" && /^.+ \d+$/.test(saved)) {
+      try {
+        const all = getAllChaptersList();
+        if (all.length === 0 || all.includes(saved)) return saved;
+      } catch (e) {
+      }
+    }
+    return "Genesis 1";
+  }
+  function rememberNoteChapter(title) {
+    if (typeof title === "string" && /^.+ \d+$/.test(title)) writeNotePanelPrefs({ chapter: title });
+  }
   function isNotePanelOpen() {
     const panel = document.getElementById("note-panel");
     return !!(panel && panel.classList.contains("open"));
@@ -9868,16 +9981,176 @@ ${url}`;
     if (!panel) return;
     panel.classList.add("open");
     document.body.classList.add("note-panel-open");
+    writeNotePanelPrefs({ open: true });
   }
   function closeNotePanel() {
     const panel = document.getElementById("note-panel");
     if (!panel) return;
     panel.classList.remove("open");
     document.body.classList.remove("note-panel-open");
+    writeNotePanelPrefs({ open: false });
   }
   function toggleNotePanel() {
     if (isNotePanelOpen()) closeNotePanel();
     else openNotePanel();
+  }
+  function isNotePanelSheetLayout() {
+    return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 900px)").matches;
+  }
+  function applyNotePanelSize(prefs) {
+    const root = document.documentElement;
+    if (prefs.width) root.style.setProperty("--note-panel-width", prefs.width + "px");
+    if (prefs.height) root.style.setProperty("--note-panel-height", prefs.height + "px");
+  }
+  function resizeNotePanelTo(clientX, clientY) {
+    const root = document.documentElement;
+    if (isNotePanelSheetLayout()) {
+      const navOffset = 72;
+      const h = window.innerHeight - clientY - navOffset;
+      if (h < 110) {
+        closeNotePanel();
+        return null;
+      }
+      const clamped = Math.round(Math.min(Math.max(h, 160), window.innerHeight * 0.85));
+      root.style.setProperty("--note-panel-height", clamped + "px");
+      return { height: clamped };
+    }
+    const w = Math.round(Math.min(Math.max(window.innerWidth - clientX, 320), window.innerWidth * 0.7));
+    root.style.setProperty("--note-panel-width", w + "px");
+    return { width: w };
+  }
+  function installNotePanelGlobalHandlers() {
+    if (typeof document === "undefined") return;
+    let dragging = false;
+    let lastSize = null;
+    document.addEventListener("pointerdown", (e) => {
+      const handle = e.target && e.target.closest ? e.target.closest("#note-panel-resize") : null;
+      if (!handle) return;
+      dragging = true;
+      lastSize = null;
+      document.body.classList.add("note-panel-resizing");
+      if (handle.setPointerCapture && e.pointerId !== void 0) {
+        try {
+          handle.setPointerCapture(e.pointerId);
+        } catch (err) {
+        }
+      }
+      e.preventDefault();
+    });
+    document.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const size = resizeNotePanelTo(e.clientX, e.clientY);
+      if (size) lastSize = size;
+    });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      document.body.classList.remove("note-panel-resizing");
+      if (lastSize) writeNotePanelPrefs(lastSize);
+    };
+    document.addEventListener("pointerup", endDrag);
+    document.addEventListener("pointercancel", endDrag);
+    document.addEventListener("keydown", (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const t = e.target;
+      const tag = (t && t.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || t && t.isContentEditable) return;
+      const login = document.getElementById("login-screen");
+      if (login && login.style.display && login.style.display !== "none") return;
+      if (e.key === "Escape" && isNotePanelOpen()) {
+        closeNotePanel();
+        return;
+      }
+      if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        toggleNotePanel();
+      }
+    });
+    const restore = () => {
+      const prefs = readNotePanelPrefs();
+      applyNotePanelSize(prefs);
+      if (prefs.open) openNotePanel();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", restore);
+    else restore();
+  }
+  installNotePanelGlobalHandlers();
+  function revealNoteEditor(rowIndex) {
+    const card = document.getElementById(`margin-card-${rowIndex}`);
+    if (card) card.classList.remove("note-empty");
+  }
+  function openNoteEditor(rowIndex) {
+    if (!ensureLoggedInFor("Sign in to add margin notes.")) return;
+    revealNoteEditor(rowIndex);
+    noteJotSelectRow(rowIndex);
+    const textEl = document.getElementById(`textarea-${rowIndex}`);
+    if (textEl) textEl.focus();
+  }
+  function collapseNoteIfEmpty(rowIndex, ev) {
+    const card = document.getElementById(`margin-card-${rowIndex}`);
+    const textEl = document.getElementById(`textarea-${rowIndex}`);
+    const selectEl = document.getElementById(`color-select-${rowIndex}`);
+    if (!card || !textEl) return;
+    if (ev && ev.relatedTarget && card.contains(ev.relatedTarget)) return;
+    const isBlack = !selectEl || selectEl.value.toLowerCase() === "#000000";
+    if (textEl.value.trim() === "" && isBlack) card.classList.add("note-empty");
+  }
+  function populateNoteJotVerses(verses) {
+    const sel = document.getElementById("note-jot-verse");
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = verses.map((v) => {
+      const ci = v.reference.indexOf(":");
+      const num = ci !== -1 ? v.reference.substring(ci + 1) : v.reference;
+      return `<option value="${Number(v.rowIndex)}">Verse ${escapeHtml(num)}</option>`;
+    }).join("");
+    if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  }
+  function noteJotSelectRow(rowIndex) {
+    const sel = document.getElementById("note-jot-verse");
+    if (sel && [...sel.options].some((o) => o.value === String(rowIndex))) sel.value = String(rowIndex);
+  }
+  function submitNoteJot() {
+    if (!ensureLoggedInFor("Sign in to add margin notes.")) return;
+    const sel = document.getElementById("note-jot-verse");
+    const box = document.getElementById("note-jot-text");
+    if (!sel || !box) return;
+    const text = box.value.trim();
+    if (!text) return;
+    const rowIndex = sel.value;
+    const textEl = document.getElementById(`textarea-${rowIndex}`);
+    const verse = noteRenderedVerses.find((v) => String(v.rowIndex) === String(rowIndex));
+    if (!textEl || !verse) return;
+    const existing = textEl.value.replace(/\s+$/, "");
+    textEl.value = existing ? `${existing}
+${text}` : text;
+    revealNoteEditor(rowIndex);
+    autoSaveUserNote(rowIndex, verse.reference);
+    box.value = "";
+  }
+  function refreshChapterNotesList() {
+    const listEl = document.getElementById("note-chapter-notes-list");
+    const countEl = document.getElementById("note-chapter-notes-count");
+    if (!listEl || !countEl) return;
+    const items = [];
+    noteRenderedVerses.forEach((v) => {
+      const n = window.userMarginNotes && window.userMarginNotes[v.reference];
+      if (!n || !n.text || !n.text.trim()) return;
+      const ci = v.reference.indexOf(":");
+      const num = ci !== -1 ? v.reference.substring(ci + 1) : v.reference;
+      const snippet = n.text.trim().replace(/\s+/g, " ");
+      const safeRowIndex = Number(v.rowIndex);
+      items.push(`<button type="button" class="chapter-note-item" onclick="jumpToNoteVerse(${safeRowIndex})"><b>${escapeHtml(num)}</b> ${escapeHtml(snippet.length > 70 ? snippet.slice(0, 70) + "\u2026" : snippet)}</button>`);
+    });
+    countEl.textContent = String(items.length);
+    listEl.innerHTML = items.length ? items.join("") : '<div class="chapter-note-empty">No notes in this chapter yet.</div>';
+  }
+  function jumpToNoteVerse(rowIndex) {
+    const el = document.getElementById(`verse-row-${rowIndex}`);
+    if (!el) return;
+    if (el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("share-highlight");
+    setTimeout(() => el.classList.remove("share-highlight"), 2e3);
   }
   function switchTab(tabId) {
     if (tabId === "mymargins" && !ensureLoggedInFor("Sign in to see your saved margin notes.", () => switchTab("mymargins"))) return;
@@ -9936,7 +10209,7 @@ ${url}`;
           bibleCache[DEFAULT_TRANSLATION] = cached;
           currentBibleVerses2 = cached;
           cachedChaptersList = null;
-          processLoadedVerses("Genesis 1", DEFAULT_TRANSLATION);
+          processLoadedVerses(getRememberedNoteChapter(), DEFAULT_TRANSLATION);
           renderResourcesTab();
           updateStudyNotificationBadges();
           showLoader(false);
@@ -10014,7 +10287,7 @@ ${url}`;
     if (searchVal) {
       processBibleSearch();
     } else {
-      loadChapterByReference("Genesis 1");
+      loadChapterByReference(getRememberedNoteChapter());
     }
   }
   function getAllChaptersList() {
@@ -10283,6 +10556,8 @@ ${url}`;
     if (!selectEl || !textEl || !verseEl) return;
     const selectedColor = selectEl.value;
     textEl.style.color = selectedColor;
+    const isBlackColor = selectedColor.toLowerCase() === "#000000" || selectedColor.toLowerCase() === "black";
+    selectEl.style.backgroundColor = isBlackColor ? "transparent" : selectedColor;
     if (selectedColor.toLowerCase() === "#000000" || selectedColor.toLowerCase() === "black") {
       verseEl.style.backgroundColor = "";
       verseEl.style.padding = "";
@@ -10305,6 +10580,7 @@ ${url}`;
     if (statusEl) statusEl.innerText = "Saving...";
     if (!window.userMarginNotes) window.userMarginNotes = {};
     window.userMarginNotes[verseRef] = { color, text };
+    refreshChapterNotesList();
     if (autoSaveNoteTimers[rowIndex]) clearTimeout(autoSaveNoteTimers[rowIndex]);
     autoSaveNoteTimers[rowIndex] = setTimeout(async () => {
       delete autoSaveNoteTimers[rowIndex];
@@ -10317,7 +10593,7 @@ ${url}`;
       }, null, { onConflict: "user_id,reference" });
       if (!error) {
         if (statusEl) {
-          statusEl.innerText = "Saved";
+          statusEl.innerText = "\u2713 Saved";
           setTimeout(() => {
             statusEl.innerText = "";
           }, 1500);
@@ -10330,9 +10606,7 @@ ${url}`;
     }, 600);
   }
   function focusMarginNote(rowIndex) {
-    if (!ensureLoggedInFor("Sign in to add margin notes.")) return;
-    const textEl = document.getElementById(`textarea-${rowIndex}`);
-    if (textEl) textEl.focus();
+    openNoteEditor(rowIndex);
   }
   function getBooksList() {
     const allChapters = getAllChaptersList();
@@ -10419,6 +10693,7 @@ ${url}`;
       const noteObj = getMarginNote(v.reference);
       const noteColor = noteObj.color || "#000000";
       const isNotBlack = noteColor.toLowerCase() !== "#000000" && noteColor.toLowerCase() !== "black";
+      const hasNote = !!(noteObj.text && noteObj.text.trim()) || isNotBlack;
       const verseStyle = isNotBlack ? `style="background-color: ${hexToRgba(noteColor, 0.15)}; padding: 2px 4px; border-radius: 4px;"` : "";
       gridHtml += `
           <div class="verse-row-wrap">
@@ -10431,24 +10706,26 @@ ${url}`;
               </button>
             </div>
           </div>
-          <div class="margin-note-card" id="margin-card-${v.rowIndex}">
-            <div class="margin-note-header">
-              <span id="status-${v.rowIndex}" style="color: green; font-size: 11px; font-weight: normal;"></span>
-              <div class="margin-note-controls">
-                <img src="https://ndjyjqubaxldzimoagfl.supabase.co/storage/v1/object/public/Assets/Images/notes-icon.png" alt="Margin Notes" style="width: 56px; height: 56px; object-fit: contain; margin-bottom: 2px;">
-                <select class="color-select" id="color-select-${v.rowIndex}" onchange="if (!ensureLoggedInFor('Sign in to add margin notes.')) { this.value = '${noteColor}'; return; } applyMarginNoteColor(${v.rowIndex}); autoSaveUserNote(${v.rowIndex}, '${v.reference}')">
-                  <option value="#000000" ${noteColor === "#000000" ? "selected" : ""}>None</option>
-                  <option value="#e11d48" ${noteColor === "#e11d48" ? "selected" : ""}>Red</option>
-                  <option value="#ea580c" ${noteColor === "#ea580c" ? "selected" : ""}>Orange</option>
-                  <option value="#ca8a04" ${noteColor === "#ca8a04" ? "selected" : ""}>Yellow</option>
-                  <option value="#16a34a" ${noteColor === "#16a34a" ? "selected" : ""}>Green</option>
-                  <option value="#2563eb" ${noteColor === "#2563eb" ? "selected" : ""}>Blue</option>
-                  <option value="#4f46e5" ${noteColor === "#4f46e5" ? "selected" : ""}>Indigo</option>
-                  <option value="#7c3aed" ${noteColor === "#7c3aed" ? "selected" : ""}>Violet</option>
-                </select>
+          <div class="margin-note-card${hasNote ? "" : " note-empty"}" id="margin-card-${v.rowIndex}">
+            <button type="button" class="add-note-btn" onclick="openNoteEditor(${v.rowIndex})">&#43; Add note</button>
+            <div class="note-editor">
+              <div class="margin-note-header">
+                <span id="status-${v.rowIndex}" class="note-status" style="color: green; font-size: 11px; font-weight: normal;"></span>
+                <div class="margin-note-controls">
+                  <select class="color-select note-color-dot" id="color-select-${v.rowIndex}" title="Highlight color" aria-label="Highlight color" style="background-color: ${isNotBlack ? noteColor : "transparent"};" onchange="if (!ensureLoggedInFor('Sign in to add margin notes.')) { this.value = '${noteColor}'; return; } applyMarginNoteColor(${v.rowIndex}); autoSaveUserNote(${v.rowIndex}, '${v.reference}')">
+                    <option value="#000000" ${noteColor === "#000000" ? "selected" : ""}>None</option>
+                    <option value="#e11d48" ${noteColor === "#e11d48" ? "selected" : ""}>Red</option>
+                    <option value="#ea580c" ${noteColor === "#ea580c" ? "selected" : ""}>Orange</option>
+                    <option value="#ca8a04" ${noteColor === "#ca8a04" ? "selected" : ""}>Yellow</option>
+                    <option value="#16a34a" ${noteColor === "#16a34a" ? "selected" : ""}>Green</option>
+                    <option value="#2563eb" ${noteColor === "#2563eb" ? "selected" : ""}>Blue</option>
+                    <option value="#4f46e5" ${noteColor === "#4f46e5" ? "selected" : ""}>Indigo</option>
+                    <option value="#7c3aed" ${noteColor === "#7c3aed" ? "selected" : ""}>Violet</option>
+                  </select>
+                </div>
               </div>
+              <textarea id="textarea-${v.rowIndex}" style="color: ${noteColor};" placeholder="Add margin note..." onfocus="if (!ensureLoggedInFor('Sign in to add margin notes.')) this.blur(); else noteJotSelectRow(${v.rowIndex});" onblur="collapseNoteIfEmpty(${v.rowIndex}, event)" oninput="autoSaveUserNote(${v.rowIndex}, '${v.reference}')">${escapeHtml(noteObj.text)}</textarea>
             </div>
-            <textarea id="textarea-${v.rowIndex}" style="color: ${noteColor};" placeholder="Add margin note..." onfocus="if (!ensureLoggedInFor('Sign in to add margin notes.')) this.blur();" oninput="autoSaveUserNote(${v.rowIndex}, '${v.reference}')">${escapeHtml(noteObj.text)}</textarea>
           </div>
           <div class="margin-note-card church-resource-column-cell" id="church-resources-card-${v.rowIndex}">
             ${currentUser && currentUser.isAdmin ? `
@@ -10486,6 +10763,10 @@ ${url}`;
     verses.forEach((v) => {
       updateChurchResourcesDOM(v.rowIndex, v.reference);
     });
+    noteRenderedVerses = verses;
+    rememberNoteChapter(title);
+    populateNoteJotVerses(verses);
+    refreshChapterNotesList();
   }
   async function loadReadingSchedule() {
     const scheduleName = document.getElementById("schedule-select").value;

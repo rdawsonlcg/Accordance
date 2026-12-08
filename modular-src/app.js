@@ -1341,6 +1341,32 @@ export {
     // --- NOTE PANEL ---
     // The Note (verse-by-verse Bible + margin notes) view, docked beside/below
     // whatever tab is showing, so notes can be made while on Read or Study.
+    const NOTE_PANEL_PREFS_KEY = 'accordance_note_panel_v1';
+    let noteRenderedVerses = [];
+
+    function readNotePanelPrefs() {
+      try { return JSON.parse(localStorage.getItem(NOTE_PANEL_PREFS_KEY)) || {}; } catch (e) { return {}; }
+    }
+    function writeNotePanelPrefs(patch) {
+      try { localStorage.setItem(NOTE_PANEL_PREFS_KEY, JSON.stringify({ ...readNotePanelPrefs(), ...patch })); } catch (e) { /* storage unavailable: preferences just don't persist */ }
+    }
+
+    // Last chapter shown in the panel, remembered across visits. Falls back to
+    // Genesis 1 if nothing is stored or the stored value isn't a real chapter.
+    function getRememberedNoteChapter() {
+      const saved = readNotePanelPrefs().chapter;
+      if (typeof saved === 'string' && /^.+ \d+$/.test(saved)) {
+        try {
+          const all = getAllChaptersList();
+          if (all.length === 0 || all.includes(saved)) return saved;
+        } catch (e) { /* fall through */ }
+      }
+      return 'Genesis 1';
+    }
+    function rememberNoteChapter(title) {
+      if (typeof title === 'string' && /^.+ \d+$/.test(title)) writeNotePanelPrefs({ chapter: title });
+    }
+
     function isNotePanelOpen() {
       const panel = document.getElementById('note-panel');
       return !!(panel && panel.classList.contains('open'));
@@ -1350,15 +1376,177 @@ export {
       if (!panel) return;
       panel.classList.add('open');
       document.body.classList.add('note-panel-open');
+      writeNotePanelPrefs({ open: true });
     }
     function closeNotePanel() {
       const panel = document.getElementById('note-panel');
       if (!panel) return;
       panel.classList.remove('open');
       document.body.classList.remove('note-panel-open');
+      writeNotePanelPrefs({ open: false });
     }
     function toggleNotePanel() {
       if (isNotePanelOpen()) closeNotePanel(); else openNotePanel();
+    }
+
+    // Phones/tablets use the bottom-sheet layout (see the 900px media query in
+    // the stylesheet); the drag handle resizes height there, width on desktop.
+    function isNotePanelSheetLayout() {
+      return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 900px)').matches;
+    }
+    function applyNotePanelSize(prefs) {
+      const root = document.documentElement;
+      if (prefs.width) root.style.setProperty('--note-panel-width', prefs.width + 'px');
+      if (prefs.height) root.style.setProperty('--note-panel-height', prefs.height + 'px');
+    }
+    function resizeNotePanelTo(clientX, clientY) {
+      const root = document.documentElement;
+      if (isNotePanelSheetLayout()) {
+        const navOffset = 72;
+        const h = window.innerHeight - clientY - navOffset;
+        if (h < 110) { closeNotePanel(); return null; } // dragged all the way down: dismiss
+        const clamped = Math.round(Math.min(Math.max(h, 160), window.innerHeight * 0.85));
+        root.style.setProperty('--note-panel-height', clamped + 'px');
+        return { height: clamped };
+      }
+      const w = Math.round(Math.min(Math.max(window.innerWidth - clientX, 320), window.innerWidth * 0.7));
+      root.style.setProperty('--note-panel-width', w + 'px');
+      return { width: w };
+    }
+
+    function installNotePanelGlobalHandlers() {
+      if (typeof document === 'undefined') return;
+      let dragging = false;
+      let lastSize = null;
+      document.addEventListener('pointerdown', e => {
+        const handle = e.target && e.target.closest ? e.target.closest('#note-panel-resize') : null;
+        if (!handle) return;
+        dragging = true;
+        lastSize = null;
+        document.body.classList.add('note-panel-resizing');
+        if (handle.setPointerCapture && e.pointerId !== undefined) { try { handle.setPointerCapture(e.pointerId); } catch (err) {} }
+        e.preventDefault();
+      });
+      document.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const size = resizeNotePanelTo(e.clientX, e.clientY);
+        if (size) lastSize = size;
+      });
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        document.body.classList.remove('note-panel-resizing');
+        if (lastSize) writeNotePanelPrefs(lastSize);
+      };
+      document.addEventListener('pointerup', endDrag);
+      document.addEventListener('pointercancel', endDrag);
+
+      // "N" toggles the panel; Escape closes it — never while typing in a field
+      // or while the sign-in modal is up.
+      document.addEventListener('keydown', e => {
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+        const t = e.target;
+        const tag = ((t && t.tagName) || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+        const login = document.getElementById('login-screen');
+        if (login && login.style.display && login.style.display !== 'none') return;
+        if (e.key === 'Escape' && isNotePanelOpen()) { closeNotePanel(); return; }
+        if (e.key === 'n' || e.key === 'N') { e.preventDefault(); toggleNotePanel(); }
+      });
+
+      const restore = () => {
+        const prefs = readNotePanelPrefs();
+        applyNotePanelSize(prefs);
+        if (prefs.open) openNotePanel();
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restore);
+      else restore();
+    }
+    installNotePanelGlobalHandlers();
+
+    // Shows a verse's note editor (the "+ Add note" button swaps for the
+    // textarea), focuses it, and makes it the verse the quick-jot box targets.
+    function revealNoteEditor(rowIndex) {
+      const card = document.getElementById(`margin-card-${rowIndex}`);
+      if (card) card.classList.remove('note-empty');
+    }
+    function openNoteEditor(rowIndex) {
+      if (!ensureLoggedInFor('Sign in to add margin notes.')) return;
+      revealNoteEditor(rowIndex);
+      noteJotSelectRow(rowIndex);
+      const textEl = document.getElementById(`textarea-${rowIndex}`);
+      if (textEl) textEl.focus();
+    }
+    // Empty + uncolored notes fold back to the "+ Add note" button when the
+    // textarea loses focus (unless focus just moved to the color dot).
+    function collapseNoteIfEmpty(rowIndex, ev) {
+      const card = document.getElementById(`margin-card-${rowIndex}`);
+      const textEl = document.getElementById(`textarea-${rowIndex}`);
+      const selectEl = document.getElementById(`color-select-${rowIndex}`);
+      if (!card || !textEl) return;
+      if (ev && ev.relatedTarget && card.contains(ev.relatedTarget)) return;
+      const isBlack = !selectEl || selectEl.value.toLowerCase() === '#000000';
+      if (textEl.value.trim() === '' && isBlack) card.classList.add('note-empty');
+    }
+
+    // --- Quick-jot box: add a thought to a chosen verse without scrolling ---
+    function populateNoteJotVerses(verses) {
+      const sel = document.getElementById('note-jot-verse');
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = verses.map(v => {
+        const ci = v.reference.indexOf(':');
+        const num = ci !== -1 ? v.reference.substring(ci + 1) : v.reference;
+        return `<option value="${Number(v.rowIndex)}">Verse ${escapeHtml(num)}</option>`;
+      }).join('');
+      if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+    }
+    function noteJotSelectRow(rowIndex) {
+      const sel = document.getElementById('note-jot-verse');
+      if (sel && [...sel.options].some(o => o.value === String(rowIndex))) sel.value = String(rowIndex);
+    }
+    function submitNoteJot() {
+      if (!ensureLoggedInFor('Sign in to add margin notes.')) return;
+      const sel = document.getElementById('note-jot-verse');
+      const box = document.getElementById('note-jot-text');
+      if (!sel || !box) return;
+      const text = box.value.trim();
+      if (!text) return;
+      const rowIndex = sel.value;
+      const textEl = document.getElementById(`textarea-${rowIndex}`);
+      const verse = noteRenderedVerses.find(v => String(v.rowIndex) === String(rowIndex));
+      if (!textEl || !verse) return;
+      const existing = textEl.value.replace(/\s+$/, '');
+      textEl.value = existing ? `${existing}\n${text}` : text;
+      revealNoteEditor(rowIndex);
+      autoSaveUserNote(rowIndex, verse.reference);
+      box.value = '';
+    }
+
+    // "Notes in this chapter" list under the jot box.
+    function refreshChapterNotesList() {
+      const listEl = document.getElementById('note-chapter-notes-list');
+      const countEl = document.getElementById('note-chapter-notes-count');
+      if (!listEl || !countEl) return;
+      const items = [];
+      noteRenderedVerses.forEach(v => {
+        const n = window.userMarginNotes && window.userMarginNotes[v.reference];
+        if (!n || !n.text || !n.text.trim()) return;
+        const ci = v.reference.indexOf(':');
+        const num = ci !== -1 ? v.reference.substring(ci + 1) : v.reference;
+        const snippet = n.text.trim().replace(/\s+/g, ' ');
+        const safeRowIndex = Number(v.rowIndex);
+        items.push(`<button type="button" class="chapter-note-item" onclick="jumpToNoteVerse(${safeRowIndex})"><b>${escapeHtml(num)}</b> ${escapeHtml(snippet.length > 70 ? snippet.slice(0, 70) + '…' : snippet)}</button>`);
+      });
+      countEl.textContent = String(items.length);
+      listEl.innerHTML = items.length ? items.join('') : '<div class="chapter-note-empty">No notes in this chapter yet.</div>';
+    }
+    function jumpToNoteVerse(rowIndex) {
+      const el = document.getElementById(`verse-row-${rowIndex}`);
+      if (!el) return;
+      if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('share-highlight');
+      setTimeout(() => el.classList.remove('share-highlight'), 2000);
     }
 
     function switchTab(tabId) {
@@ -1436,7 +1624,7 @@ export {
             bibleCache[DEFAULT_TRANSLATION] = cached;
             currentBibleVerses = cached;
             cachedChaptersList = null;
-            processLoadedVerses('Genesis 1', DEFAULT_TRANSLATION);
+            processLoadedVerses(getRememberedNoteChapter(), DEFAULT_TRANSLATION);
             renderResourcesTab();
             updateStudyNotificationBadges();
             showLoader(false);
@@ -1539,7 +1727,7 @@ export {
       if (searchVal) {
         processBibleSearch();
       } else {
-        loadChapterByReference('Genesis 1');
+        loadChapterByReference(getRememberedNoteChapter());
       }
     }
 
@@ -1889,6 +2077,8 @@ export {
 
       const selectedColor = selectEl.value;
       textEl.style.color = selectedColor;
+      const isBlackColor = selectedColor.toLowerCase() === '#000000' || selectedColor.toLowerCase() === 'black';
+      selectEl.style.backgroundColor = isBlackColor ? 'transparent' : selectedColor;
 
       if (selectedColor.toLowerCase() === '#000000' || selectedColor.toLowerCase() === 'black') {
         verseEl.style.backgroundColor = '';
@@ -1922,6 +2112,7 @@ export {
       // shouldn't wait on the debounce below.
       if (!window.userMarginNotes) window.userMarginNotes = {};
       window.userMarginNotes[verseRef] = { color, text };
+      refreshChapterNotesList();
 
       // Debounce the actual network save: this function runs on every
       // keystroke, and an upsert (plus the badge re-check it triggers) on
@@ -1941,7 +2132,7 @@ export {
 
         if (!error) {
           if (statusEl) {
-            statusEl.innerText = 'Saved';
+            statusEl.innerText = '\u2713 Saved';
             setTimeout(() => { statusEl.innerText = ''; }, 1500);
           }
           await checkMarginNotesCountBadges();
@@ -1953,9 +2144,7 @@ export {
     }
 
     function focusMarginNote(rowIndex) {
-      if (!ensureLoggedInFor('Sign in to add margin notes.')) return;
-      const textEl = document.getElementById(`textarea-${rowIndex}`);
-      if (textEl) textEl.focus();
+      openNoteEditor(rowIndex);
     }
 
     function getBooksList() {
@@ -2084,6 +2273,7 @@ export {
         const noteObj = getMarginNote(v.reference);
         const noteColor = noteObj.color || '#000000';
         const isNotBlack = noteColor.toLowerCase() !== '#000000' && noteColor.toLowerCase() !== 'black';
+        const hasNote = !!(noteObj.text && noteObj.text.trim()) || isNotBlack;
         const verseStyle = isNotBlack ? `style="background-color: ${hexToRgba(noteColor, 0.15)}; padding: 2px 4px; border-radius: 4px;"` : '';
 
         gridHtml += `
@@ -2097,24 +2287,26 @@ export {
               </button>
             </div>
           </div>
-          <div class="margin-note-card" id="margin-card-${v.rowIndex}">
-            <div class="margin-note-header">
-              <span id="status-${v.rowIndex}" style="color: green; font-size: 11px; font-weight: normal;"></span>
-              <div class="margin-note-controls">
-                <img src="https://ndjyjqubaxldzimoagfl.supabase.co/storage/v1/object/public/Assets/Images/notes-icon.png" alt="Margin Notes" style="width: 56px; height: 56px; object-fit: contain; margin-bottom: 2px;">
-                <select class="color-select" id="color-select-${v.rowIndex}" onchange="if (!ensureLoggedInFor('Sign in to add margin notes.')) { this.value = '${noteColor}'; return; } applyMarginNoteColor(${v.rowIndex}); autoSaveUserNote(${v.rowIndex}, '${v.reference}')">
-                  <option value="#000000" ${noteColor === '#000000' ? 'selected' : ''}>None</option>
-                  <option value="#e11d48" ${noteColor === '#e11d48' ? 'selected' : ''}>Red</option>
-                  <option value="#ea580c" ${noteColor === '#ea580c' ? 'selected' : ''}>Orange</option>
-                  <option value="#ca8a04" ${noteColor === '#ca8a04' ? 'selected' : ''}>Yellow</option>
-                  <option value="#16a34a" ${noteColor === '#16a34a' ? 'selected' : ''}>Green</option>
-                  <option value="#2563eb" ${noteColor === '#2563eb' ? 'selected' : ''}>Blue</option>
-                  <option value="#4f46e5" ${noteColor === '#4f46e5' ? 'selected' : ''}>Indigo</option>
-                  <option value="#7c3aed" ${noteColor === '#7c3aed' ? 'selected' : ''}>Violet</option>
-                </select>
+          <div class="margin-note-card${hasNote ? '' : ' note-empty'}" id="margin-card-${v.rowIndex}">
+            <button type="button" class="add-note-btn" onclick="openNoteEditor(${v.rowIndex})">&#43; Add note</button>
+            <div class="note-editor">
+              <div class="margin-note-header">
+                <span id="status-${v.rowIndex}" class="note-status" style="color: green; font-size: 11px; font-weight: normal;"></span>
+                <div class="margin-note-controls">
+                  <select class="color-select note-color-dot" id="color-select-${v.rowIndex}" title="Highlight color" aria-label="Highlight color" style="background-color: ${isNotBlack ? noteColor : 'transparent'};" onchange="if (!ensureLoggedInFor('Sign in to add margin notes.')) { this.value = '${noteColor}'; return; } applyMarginNoteColor(${v.rowIndex}); autoSaveUserNote(${v.rowIndex}, '${v.reference}')">
+                    <option value="#000000" ${noteColor === '#000000' ? 'selected' : ''}>None</option>
+                    <option value="#e11d48" ${noteColor === '#e11d48' ? 'selected' : ''}>Red</option>
+                    <option value="#ea580c" ${noteColor === '#ea580c' ? 'selected' : ''}>Orange</option>
+                    <option value="#ca8a04" ${noteColor === '#ca8a04' ? 'selected' : ''}>Yellow</option>
+                    <option value="#16a34a" ${noteColor === '#16a34a' ? 'selected' : ''}>Green</option>
+                    <option value="#2563eb" ${noteColor === '#2563eb' ? 'selected' : ''}>Blue</option>
+                    <option value="#4f46e5" ${noteColor === '#4f46e5' ? 'selected' : ''}>Indigo</option>
+                    <option value="#7c3aed" ${noteColor === '#7c3aed' ? 'selected' : ''}>Violet</option>
+                  </select>
+                </div>
               </div>
+              <textarea id="textarea-${v.rowIndex}" style="color: ${noteColor};" placeholder="Add margin note..." onfocus="if (!ensureLoggedInFor('Sign in to add margin notes.')) this.blur(); else noteJotSelectRow(${v.rowIndex});" onblur="collapseNoteIfEmpty(${v.rowIndex}, event)" oninput="autoSaveUserNote(${v.rowIndex}, '${v.reference}')">${escapeHtml(noteObj.text)}</textarea>
             </div>
-            <textarea id="textarea-${v.rowIndex}" style="color: ${noteColor};" placeholder="Add margin note..." onfocus="if (!ensureLoggedInFor('Sign in to add margin notes.')) this.blur();" oninput="autoSaveUserNote(${v.rowIndex}, '${v.reference}')">${escapeHtml(noteObj.text)}</textarea>
           </div>
           <div class="margin-note-card church-resource-column-cell" id="church-resources-card-${v.rowIndex}">
             ${currentUser && currentUser.isAdmin ? `
@@ -2154,6 +2346,11 @@ export {
       if (resourcesCheckboxEl) resourcesCheckboxEl.checked = !isResourcesCollapsed;
       
       verses.forEach(v => { updateChurchResourcesDOM(v.rowIndex, v.reference); });
+
+      noteRenderedVerses = verses;
+      rememberNoteChapter(title);
+      populateNoteJotVerses(verses);
+      refreshChapterNotesList();
     }
 
 
@@ -3700,6 +3897,11 @@ export {
 // scope. See build.js, which flattens these onto `window` after bundling.
 // ----------------------------------------------------------------------------
 export {
+  openNoteEditor,
+  collapseNoteIfEmpty,
+  noteJotSelectRow,
+  submitNoteJot,
+  jumpToNoteVerse,
   openNotePanel,
   closeNotePanel,
   toggleNotePanel,
