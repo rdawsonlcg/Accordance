@@ -196,6 +196,13 @@ import {
       const achievedIds = Object.keys(userRecordsMap);
       const seenIds = new Set(await getSeenRecordBadgeIds());
       const newCount = achievedIds.filter(id => !seenIds.has(id)).length;
+      // The Records page being open IS "seen": a badge earned while the user is
+      // looking at it is marked seen immediately instead of lingering as a number.
+      const recordsViewEl = document.getElementById('records-view');
+      if (newCount > 0 && recordsViewEl && recordsViewEl.classList.contains('active')) {
+        await markRecordBadgesSeen(); // re-runs this function with nothing new left
+        return;
+      }
       if (newCount > 0) { badgeEl.innerText = newCount; badgeEl.style.display = 'flex'; }
       else badgeEl.style.display = 'none';
     }

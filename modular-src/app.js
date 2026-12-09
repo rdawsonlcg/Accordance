@@ -1532,7 +1532,9 @@ export {
       const restore = () => {
         const prefs = readNotePanelPrefs();
         applyNotePanelSize(prefs);
-        if (prefs.open) openNotePanel();
+        // Desktop: always starts open. Phones/tablets: open by default, but an
+        // explicit close is remembered (the sheet covers a lot of a small screen).
+        if (!isNotePanelSheetLayout() || prefs.open !== false) openNotePanel();
       };
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restore);
       else restore();

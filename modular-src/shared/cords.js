@@ -360,8 +360,41 @@ import {
         return !readAt || new Date(m.created_at) > new Date(readAt);
       }).length;
 
+      // Opening the Cords page counts as seeing everything in it: once it's open,
+      // every cord's messages are marked read (so the count doesn't come back
+      // when the user leaves) and the number never shows while they're there.
+      const cordViewEl = document.getElementById('cord-view');
+      if (unreadCount > 0 && cordViewEl && cordViewEl.classList.contains('active')) {
+        await markAllCordsSeenFromMessages(data || []);
+        badgeEl.style.display = 'none';
+        return;
+      }
+
       if (unreadCount > 0) { badgeEl.innerText = unreadCount; badgeEl.style.display = 'flex'; }
       else badgeEl.style.display = 'none';
+    }
+
+    // Marks every cord read "through" its newest message (same convention as
+    // setCordLastRead), saving the whole map in one profile update.
+    async function markAllCordsSeenFromMessages(messages) {
+      if (!currentUser) return;
+      const map = await getCordLastReadMap();
+      const latest = {};
+      messages.forEach(m => { if (!latest[m.cord_id] || new Date(m.created_at) > new Date(latest[m.cord_id])) latest[m.cord_id] = m.created_at; });
+      let changed = false;
+      cordList.forEach(c => {
+        const t = latest[c.id];
+        if (t && (!map[c.id] || new Date(t) > new Date(map[c.id]))) { map[c.id] = t; changed = true; }
+      });
+      if (!changed) return;
+      cachedCordLastReadMap = map;
+      cordLastReadMapFetchedForUserId = currentUser.id;
+      try {
+        const { error } = await profilesTable.update({ cord_last_read: map }).eq('id', currentUser.id);
+        if (error) console.error('Error saving cord last-read map:', error.message);
+      } catch (e) {
+        console.error('Error saving cord last-read map:', e.message);
+      }
     }
 
     export async function loadCordData() {
