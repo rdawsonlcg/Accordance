@@ -171,3 +171,10 @@ test('shell.html: jot/"Notes in this chapter" section is gone; note boxes clamp 
   assert.ok(/\.note-editor textarea \{[^}]*max-height: calc\(3em \+ 18px\)/.test(shell), 'two-line clamp');
   assert.ok(shell.includes('@media (min-width: 901px) {\n      .note-panel-header { padding-left: 32px; padding-right: 28px; }\n      #bible-tab.note-panel-body { padding: 0 32px 32px; }'), 'desktop gutters');
 });
+
+test('shell.html: note fields are 16px on touch/mobile so focusing one never zooms the page (and pinch-zoom is not disabled)', () => {
+  const shell = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shell.html'), 'utf8');
+  assert.ok(/@media \(max-width: 900px\), \(hover: none\) and \(pointer: coarse\) \{\s*\.note-editor textarea, \.note-color-dot \{ font-size: 16px; \}/.test(shell));
+  const viewport = shell.match(/<meta name="viewport"[^>]*>/)[0];
+  assert.ok(!/user-scalable\s*=\s*no|maximum-scale/.test(viewport), 'zoom must stay available for accessibility');
+});

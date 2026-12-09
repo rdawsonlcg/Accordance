@@ -517,6 +517,12 @@
        (focusing the box to type opens it fully too). */
     .note-editor textarea { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--border-color) !important; border-radius: var(--border-radius) !important; line-height: 1.5; font-size: 14px; padding: 8px 10px; resize: none; overflow: hidden; max-height: calc(3em + 18px); }
     .note-editor.expanded textarea { max-height: none; }
+    /* Touch devices (iOS Safari especially) zoom the page when a field under 16px gets
+       focus. Keep note fields at 16px there so editing a note never zooms — without
+       disabling pinch-zoom for anyone. */
+    @media (max-width: 900px), (hover: none) and (pointer: coarse) {
+      .note-editor textarea, .note-color-dot { font-size: 16px; }
+    }
     .note-expand-btn { display: none; width: 100%; justify-content: center; align-items: center; background: transparent; border: none; padding: 2px 0 0; cursor: pointer; color: var(--text-muted); }
     .note-expand-btn:hover { color: var(--primary-color); }
     .note-expand-btn svg { transition: transform 0.18s ease; }
