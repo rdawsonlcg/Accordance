@@ -521,7 +521,9 @@
        focus. Keep note fields at 16px there so editing a note never zooms — without
        disabling pinch-zoom for anyone. */
     @media (max-width: 900px), (hover: none) and (pointer: coarse) {
-      .note-editor textarea, .note-color-dot { font-size: 16px; }
+      /* Higher specificity than the older `.margin-note-card textarea` rule below, which
+         would otherwise win (it comes later in the file) and bring the zoom back. */
+      .margin-note-card .note-editor textarea, .margin-note-card .note-editor .note-color-dot { font-size: 16px; }
     }
     .note-expand-btn { display: none; width: 100%; justify-content: center; align-items: center; background: transparent; border: none; padding: 2px 0 0; cursor: pointer; color: var(--text-muted); }
     .note-expand-btn:hover { color: var(--primary-color); }

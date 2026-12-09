@@ -174,7 +174,12 @@ test('shell.html: jot/"Notes in this chapter" section is gone; note boxes clamp 
 
 test('shell.html: note fields are 16px on touch/mobile so focusing one never zooms the page (and pinch-zoom is not disabled)', () => {
   const shell = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shell.html'), 'utf8');
-  assert.ok(/@media \(max-width: 900px\), \(hover: none\) and \(pointer: coarse\) \{\s*\.note-editor textarea, \.note-color-dot \{ font-size: 16px; \}/.test(shell));
+  const mq = '@media (max-width: 900px), (hover: none) and (pointer: coarse) {';
+  const rule = '.margin-note-card .note-editor textarea, .margin-note-card .note-editor .note-color-dot { font-size: 16px; }';
+  assert.ok(shell.includes(mq) && shell.includes(rule), 'the 16px rule exists inside the touch/mobile media query');
+  // The older `.margin-note-card textarea { font-size: 13px }` rule comes later in the file, so the 16px rule
+  // must out-rank it by specificity (two classes + element vs one class + element), not by order.
+  assert.ok(/\.margin-note-card textarea \{[^}]*font-size: 13px/.test(shell));
   const viewport = shell.match(/<meta name="viewport"[^>]*>/)[0];
   assert.ok(!/user-scalable\s*=\s*no|maximum-scale/.test(viewport), 'zoom must stay available for accessibility');
 });
