@@ -148,19 +148,31 @@ test('the chevron opens the full note and closes it again; the note box itself i
   assert.strictEqual($(window, 'textarea-1').style.height, '');
 });
 
-test('clicking into a note opens it fully to type; it folds back on blur unless pinned open with the chevron', async () => {
+test('an opened note STAYS open (through blur and a re-render) until the user closes it with the chevron', async () => {
   const { window } = await setup({ notes: { 'Genesis 1:1': { color: '#000000', text: 'long' } } });
   withHeight(window, 1, 200);
   window.onNoteInput(1);
-  const editor = editorOf(window, 1);
   $(window, 'textarea-1').focus();
-  assert.ok(editor.classList.contains('expanded'), 'focus opens it');
+  assert.ok(editorOf(window, 1).classList.contains('expanded'), 'clicking in opens it fully');
   $(window, 'textarea-1').blur();
-  assert.ok(!editor.classList.contains('expanded'), 'blur folds it back');
-  editor.querySelector('.note-expand-btn').click(); // pin open
-  $(window, 'textarea-1').focus();
-  $(window, 'textarea-1').blur();
-  assert.ok(editor.classList.contains('expanded'), 'a pinned-open note stays open');
+  assert.ok(editorOf(window, 1).classList.contains('expanded'), 'blur does not collapse it');
+  window.renderVerses(VERSES, 'Genesis 1'); // e.g. a chapter reload / re-render
+  assert.ok(editorOf(window, 1).classList.contains('expanded'), 'a re-render keeps it open');
+  withHeight(window, 1, 200);
+  window.onNoteInput(1);
+  editorOf(window, 1).querySelector('.note-expand-btn').click();
+  assert.ok(!editorOf(window, 1).classList.contains('expanded'), 'the chevron closes it');
+  window.renderVerses(VERSES, 'Genesis 1');
+  assert.ok(!editorOf(window, 1).classList.contains('expanded'), 'and it stays closed');
+});
+
+test('every note starts closed on a fresh load', async () => {
+  const first = await setup({ notes: { 'Genesis 1:1': { color: '#000000', text: 'long' } } });
+  withHeight(first.window, 1, 200);
+  first.window.onNoteInput(1);
+  $(first.window, 'textarea-1').focus(); // opened in this session...
+  const second = await setup({ notes: { 'Genesis 1:1': { color: '#000000', text: 'long' } } }); // ...a brand new load
+  assert.ok(!editorOf(second.window, 1).classList.contains('expanded'));
 });
 
 test('shell.html: jot/"Notes in this chapter" section is gone; note boxes clamp to two lines; desktop panel has wider side gutters', () => {

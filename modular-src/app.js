@@ -1574,8 +1574,11 @@ export {
 
     // --- Two-line note boxes ---
     // A note shows its first two lines; if it's longer, a chevron below it opens the
-    // full note. Focusing the box (to type) opens it fully too, and it folds back on
-    // blur unless the user pinned it open with the chevron.
+    // full note. Once opened (by the chevron, or by clicking in to edit), a note STAYS
+    // open until the user closes it with the chevron — through blur, saves and
+    // re-renders (the open set is kept by verse reference). Every note starts closed
+    // again on each load/reload (the set is in memory only).
+    const expandedNoteRefs = new Set();
     function noteTwoLineLimit(ta) {
       const cs = window.getComputedStyle(ta);
       let lh = parseFloat(cs.lineHeight);
@@ -1611,14 +1614,11 @@ export {
       const editor = ta ? ta.closest('.note-editor') : null;
       if (!editor) return;
       editor.classList.add('expanded');
+      if (editor.dataset.ref) expandedNoteRefs.add(editor.dataset.ref);
       updateNoteOverflow(rowIndex);
     }
     function onNoteBlur(rowIndex) {
-      const ta = document.getElementById(`textarea-${rowIndex}`);
-      const editor = ta ? ta.closest('.note-editor') : null;
-      if (!editor) return;
-      if (!editor.dataset.pinned) editor.classList.remove('expanded');
-      updateNoteOverflow(rowIndex);
+      updateNoteOverflow(rowIndex); // stays open: only the chevron closes a note
     }
     function onNoteInput(rowIndex) {
       updateNoteOverflow(rowIndex);
@@ -1629,7 +1629,7 @@ export {
       if (!editor) return;
       const nowExpanded = !editor.classList.contains('expanded');
       editor.classList.toggle('expanded', nowExpanded);
-      if (nowExpanded) editor.dataset.pinned = '1'; else delete editor.dataset.pinned;
+      if (editor.dataset.ref) { if (nowExpanded) expandedNoteRefs.add(editor.dataset.ref); else expandedNoteRefs.delete(editor.dataset.ref); }
       updateNoteOverflow(rowIndex);
     }
 
@@ -2372,7 +2372,7 @@ export {
           </div>
           <div class="margin-note-card${hasNote ? '' : ' note-empty'}" id="margin-card-${v.rowIndex}">
             <button type="button" class="add-note-btn" onclick="openNoteEditor(${v.rowIndex})">&#43; Add note</button>
-            <div class="note-editor">
+            <div class="note-editor${expandedNoteRefs.has(v.reference) ? ' expanded' : ''}" data-ref="${escapeHtml(v.reference)}">
               <div class="margin-note-header">
                 <span id="status-${v.rowIndex}" class="note-status" style="color: green; font-size: 11px; font-weight: normal;"></span>
                 <div class="margin-note-controls">

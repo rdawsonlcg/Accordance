@@ -10266,6 +10266,7 @@ ${url}`;
     const isBlack = !selectEl || selectEl.value.toLowerCase() === "#000000";
     if (textEl.value.trim() === "" && isBlack) card.classList.add("note-empty");
   }
+  var expandedNoteRefs = /* @__PURE__ */ new Set();
   function noteTwoLineLimit(ta) {
     const cs = window.getComputedStyle(ta);
     let lh = parseFloat(cs.lineHeight);
@@ -10303,13 +10304,10 @@ ${url}`;
     const editor = ta ? ta.closest(".note-editor") : null;
     if (!editor) return;
     editor.classList.add("expanded");
+    if (editor.dataset.ref) expandedNoteRefs.add(editor.dataset.ref);
     updateNoteOverflow(rowIndex);
   }
   function onNoteBlur(rowIndex) {
-    const ta = document.getElementById(`textarea-${rowIndex}`);
-    const editor = ta ? ta.closest(".note-editor") : null;
-    if (!editor) return;
-    if (!editor.dataset.pinned) editor.classList.remove("expanded");
     updateNoteOverflow(rowIndex);
   }
   function onNoteInput(rowIndex) {
@@ -10321,8 +10319,10 @@ ${url}`;
     if (!editor) return;
     const nowExpanded = !editor.classList.contains("expanded");
     editor.classList.toggle("expanded", nowExpanded);
-    if (nowExpanded) editor.dataset.pinned = "1";
-    else delete editor.dataset.pinned;
+    if (editor.dataset.ref) {
+      if (nowExpanded) expandedNoteRefs.add(editor.dataset.ref);
+      else expandedNoteRefs.delete(editor.dataset.ref);
+    }
     updateNoteOverflow(rowIndex);
   }
   function switchTab(tabId) {
@@ -10880,7 +10880,7 @@ ${url}`;
           </div>
           <div class="margin-note-card${hasNote ? "" : " note-empty"}" id="margin-card-${v.rowIndex}">
             <button type="button" class="add-note-btn" onclick="openNoteEditor(${v.rowIndex})">&#43; Add note</button>
-            <div class="note-editor">
+            <div class="note-editor${expandedNoteRefs.has(v.reference) ? " expanded" : ""}" data-ref="${escapeHtml(v.reference)}">
               <div class="margin-note-header">
                 <span id="status-${v.rowIndex}" class="note-status" style="color: green; font-size: 11px; font-weight: normal;"></span>
                 <div class="margin-note-controls">
