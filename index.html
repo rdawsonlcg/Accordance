@@ -391,6 +391,7 @@
     .cord-list-item-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
     .cord-list-item-name { font-weight: 700; color: var(--text-main); font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cord-list-item-sub { font-size: 12px; color: var(--text-muted); }
+    .cord-unread-dot { width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); flex-shrink: 0; margin-left: 8px; margin-right: -2px; }
     .cord-list-item-date { font-size: 11px; color: var(--text-muted); white-space: nowrap; margin-left: 8px; flex-shrink: 0; }
 
     /* Thread (open cord) */
@@ -2261,6 +2262,7 @@ var __App = (() => {
     BIBLE_STUDIES_DEFAULT_COLORS: () => BIBLE_STUDIES_DEFAULT_COLORS,
     BIBLE_STUDIES_DEFAULT_HEIGHTS: () => BIBLE_STUDIES_DEFAULT_HEIGHTS,
     OT_BOOK_COUNT: () => OT_BOOK_COUNT,
+    __getCordUnreadByCordForTest: () => __getCordUnreadByCordForTest,
     addBookAdminPresenterRow: () => addBookAdminPresenterRow,
     addBookAdminSessionRow: () => addBookAdminSessionRow,
     addChurchResource: () => addChurchResource,
@@ -5271,30 +5273,48 @@ ${titlesToImport.join(", ")}`)) return;
   }
   var cachedSeenRecordBadgeIds = null;
   var seenRecordBadgeIdsFetchedForUserId = null;
+  function seenRecordBadgesLocalKey() {
+    return currentUser ? `accordance_seen_record_badges_${currentUser.id}` : null;
+  }
+  function readLocalSeenRecordBadgeIds() {
+    const key = seenRecordBadgesLocalKey();
+    if (!key) return [];
+    try {
+      const v = JSON.parse(localStorage.getItem(key));
+      return Array.isArray(v) ? v : [];
+    } catch (e) {
+      return [];
+    }
+  }
   async function getSeenRecordBadgeIds() {
     if (!currentUser) return [];
     if (cachedSeenRecordBadgeIds && seenRecordBadgeIdsFetchedForUserId === currentUser.id) {
       return cachedSeenRecordBadgeIds;
     }
+    let dbIds = [];
     try {
       const { data, error } = await profilesTable.select("seen_record_badge_ids").eq("id", currentUser.id).maybeSingle();
-      if (error) {
-        console.error("Error loading seen record badges:", error.message);
-        return [];
-      }
-      cachedSeenRecordBadgeIds = data && Array.isArray(data.seen_record_badge_ids) ? data.seen_record_badge_ids : [];
-      seenRecordBadgeIdsFetchedForUserId = currentUser.id;
-      return cachedSeenRecordBadgeIds;
+      if (error) console.error("Error loading seen record badges:", error.message);
+      else if (data && Array.isArray(data.seen_record_badge_ids)) dbIds = data.seen_record_badge_ids;
     } catch (e) {
       console.error("Error loading seen record badges:", e.message);
-      return [];
     }
+    cachedSeenRecordBadgeIds = [.../* @__PURE__ */ new Set([...dbIds, ...readLocalSeenRecordBadgeIds()])];
+    seenRecordBadgeIdsFetchedForUserId = currentUser.id;
+    return cachedSeenRecordBadgeIds;
   }
   async function markRecordBadgesSeen() {
     if (!currentUser) return;
     const ids = Object.keys(userRecordsMap);
     cachedSeenRecordBadgeIds = ids;
     seenRecordBadgeIdsFetchedForUserId = currentUser.id;
+    const localKey = seenRecordBadgesLocalKey();
+    if (localKey) {
+      try {
+        localStorage.setItem(localKey, JSON.stringify(ids));
+      } catch (e) {
+      }
+    }
     try {
       const { error } = await profilesTable.update({ seen_record_badge_ids: ids }).eq("id", currentUser.id);
       if (error) console.error("Error saving seen record badges:", error.message);
@@ -8721,6 +8741,7 @@ ${titlesToImport.join(", ")}`)) return;
   }
 
   // shared/cords.js
+  var cordUnreadByCord = {};
   var cordList = [];
   var cordPending = [];
   var cordNewUsernames = [];
@@ -8832,6 +8853,7 @@ ${url}`;
   function resetCordStateForLogout() {
     const key = cordCacheStorageKey();
     cordList = [];
+    cordUnreadByCord = {};
     cordPending = [];
     cordNewUsernames = [];
     activeCordId = null;
@@ -8897,31 +8919,34 @@ ${url}`;
   }
   var cachedCordLastReadMap = null;
   var cordLastReadMapFetchedForUserId = null;
-  async function getCordLastReadMap() {
-    if (!currentUser) return {};
-    if (cachedCordLastReadMap && cordLastReadMapFetchedForUserId === currentUser.id) {
-      return cachedCordLastReadMap;
-    }
+  function cordLastReadLocalKey() {
+    return currentUser ? `accordance_cord_last_read_${currentUser.id}` : null;
+  }
+  function readLocalCordLastRead() {
+    const key = cordLastReadLocalKey();
+    if (!key) return {};
     try {
-      const { data, error } = await profilesTable.select("cord_last_read").eq("id", currentUser.id).maybeSingle();
-      if (error) {
-        console.error("Error loading cord last-read map:", error.message);
-        return {};
-      }
-      cachedCordLastReadMap = data && data.cord_last_read && typeof data.cord_last_read === "object" ? data.cord_last_read : {};
-      cordLastReadMapFetchedForUserId = currentUser.id;
-      return cachedCordLastReadMap;
+      const v = JSON.parse(localStorage.getItem(key));
+      return v && typeof v === "object" ? v : {};
     } catch (e) {
-      console.error("Error loading cord last-read map:", e.message);
       return {};
     }
   }
-  async function setCordLastRead(cordId, atIso) {
-    if (!currentUser) return;
-    const map = await getCordLastReadMap();
-    map[cordId] = atIso || (/* @__PURE__ */ new Date()).toISOString();
-    cachedCordLastReadMap = map;
-    cordLastReadMapFetchedForUserId = currentUser.id;
+  function mergeCordLastRead(a, b) {
+    const out = { ...a };
+    Object.keys(b || {}).forEach((k) => {
+      if (!out[k] || new Date(b[k]) > new Date(out[k])) out[k] = b[k];
+    });
+    return out;
+  }
+  async function persistCordLastReadMap(map) {
+    const key = cordLastReadLocalKey();
+    if (key) {
+      try {
+        localStorage.setItem(key, JSON.stringify(map));
+      } catch (e) {
+      }
+    }
     try {
       const { error } = await profilesTable.update({ cord_last_read: map }).eq("id", currentUser.id);
       if (error) console.error("Error saving cord last-read map:", error.message);
@@ -8929,11 +8954,36 @@ ${url}`;
       console.error("Error saving cord last-read map:", e.message);
     }
   }
+  async function getCordLastReadMap() {
+    if (!currentUser) return {};
+    if (cachedCordLastReadMap && cordLastReadMapFetchedForUserId === currentUser.id) {
+      return cachedCordLastReadMap;
+    }
+    let dbMap = {};
+    try {
+      const { data, error } = await profilesTable.select("cord_last_read").eq("id", currentUser.id).maybeSingle();
+      if (error) console.error("Error loading cord last-read map:", error.message);
+      else if (data && data.cord_last_read && typeof data.cord_last_read === "object") dbMap = data.cord_last_read;
+    } catch (e) {
+      console.error("Error loading cord last-read map:", e.message);
+    }
+    cachedCordLastReadMap = mergeCordLastRead(dbMap, readLocalCordLastRead());
+    cordLastReadMapFetchedForUserId = currentUser.id;
+    return cachedCordLastReadMap;
+  }
+  async function setCordLastRead(cordId, atIso) {
+    if (!currentUser) return;
+    const map = await getCordLastReadMap();
+    map[cordId] = atIso || (/* @__PURE__ */ new Date()).toISOString();
+    cachedCordLastReadMap = map;
+    cordLastReadMapFetchedForUserId = currentUser.id;
+    await persistCordLastReadMap(map);
+  }
   async function updateCordNotificationBadge() {
     const badgeEl = document.getElementById("cords-notification-badge");
-    if (!badgeEl) return;
     if (!currentUser || cordList.length === 0) {
-      badgeEl.style.display = "none";
+      if (badgeEl) badgeEl.style.display = "none";
+      cordUnreadByCord = {};
       return;
     }
     const cordIds = cordList.map((c) => c.id);
@@ -8943,46 +8993,29 @@ ${url}`;
       return;
     }
     const lastRead = await getCordLastReadMap();
-    const unreadCount = (data || []).filter((m) => {
-      if (m.sender_id === currentUser.id) return false;
+    const unreadByCord = {};
+    (data || []).forEach((m) => {
+      if (m.sender_id === currentUser.id) return;
       const readAt = lastRead[m.cord_id];
-      return !readAt || new Date(m.created_at) > new Date(readAt);
-    }).length;
-    const cordViewEl = document.getElementById("cord-view");
-    if (unreadCount > 0 && cordViewEl && cordViewEl.classList.contains("active")) {
-      await markAllCordsSeenFromMessages(data || []);
-      badgeEl.style.display = "none";
-      return;
-    }
-    if (unreadCount > 0) {
-      badgeEl.innerText = unreadCount;
-      badgeEl.style.display = "flex";
-    } else badgeEl.style.display = "none";
-  }
-  async function markAllCordsSeenFromMessages(messages) {
-    if (!currentUser) return;
-    const map = await getCordLastReadMap();
-    const latest = {};
-    messages.forEach((m) => {
-      if (!latest[m.cord_id] || new Date(m.created_at) > new Date(latest[m.cord_id])) latest[m.cord_id] = m.created_at;
-    });
-    let changed = false;
-    cordList.forEach((c) => {
-      const t = latest[c.id];
-      if (t && (!map[c.id] || new Date(t) > new Date(map[c.id]))) {
-        map[c.id] = t;
-        changed = true;
+      if (!readAt || new Date(m.created_at) > new Date(readAt)) {
+        unreadByCord[m.cord_id] = (unreadByCord[m.cord_id] || 0) + 1;
       }
     });
-    if (!changed) return;
-    cachedCordLastReadMap = map;
-    cordLastReadMapFetchedForUserId = currentUser.id;
-    try {
-      const { error } = await profilesTable.update({ cord_last_read: map }).eq("id", currentUser.id);
-      if (error) console.error("Error saving cord last-read map:", error.message);
-    } catch (e) {
-      console.error("Error saving cord last-read map:", e.message);
+    const threadsWithUnread = Object.keys(unreadByCord).length;
+    if (badgeEl) {
+      if (threadsWithUnread > 0) {
+        badgeEl.innerText = threadsWithUnread;
+        badgeEl.style.display = "flex";
+      } else badgeEl.style.display = "none";
     }
+    const dotsChanged = JSON.stringify(unreadByCord) !== JSON.stringify(cordUnreadByCord);
+    cordUnreadByCord = unreadByCord;
+    const cordViewEl = document.getElementById("cord-view");
+    const cordViewOpen = !!(cordViewEl && cordViewEl.classList.contains("active"));
+    if (dotsChanged && cordViewOpen && !activeCordId) renderCordViewBody();
+  }
+  function __getCordUnreadByCordForTest() {
+    return { ...cordUnreadByCord };
   }
   async function loadCordData() {
     if (!currentUser) return;
@@ -9153,6 +9186,7 @@ ${url}`;
                 <span class="cord-list-item-name">${escapeHtml(c.name)}</span>
                 <span class="cord-list-item-sub">${c.isGroup ? "Group cord" : "Direct cord"}</span>
               </div>
+              ${cordUnreadByCord[c.id] ? '<span class="cord-unread-dot" title="New messages" aria-label="New messages"></span>' : ""}
               <span class="cord-list-item-date">${formatCordDate(c.lastMessageAt)}</span>
             </div>`;
       });

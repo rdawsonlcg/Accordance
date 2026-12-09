@@ -153,21 +153,32 @@ import {
     let cachedSeenRecordBadgeIds = null;
     let seenRecordBadgeIdsFetchedForUserId = null;
 
+    // Seen state lives in the account (profiles.seen_record_badge_ids) AND is mirrored
+    // in this browser's localStorage, so it still sticks if the database write ever
+    // fails (e.g. the column isn't there yet). Reads merge the two.
+    function seenRecordBadgesLocalKey() { return currentUser ? `accordance_seen_record_badges_${currentUser.id}` : null; }
+    function readLocalSeenRecordBadgeIds() {
+      const key = seenRecordBadgesLocalKey();
+      if (!key) return [];
+      try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+    }
+
     export async function getSeenRecordBadgeIds() {
       if (!currentUser) return [];
       if (cachedSeenRecordBadgeIds && seenRecordBadgeIdsFetchedForUserId === currentUser.id) {
         return cachedSeenRecordBadgeIds;
       }
+      let dbIds = [];
       try {
         const { data, error } = await profilesTable.select('seen_record_badge_ids').eq('id', currentUser.id).maybeSingle();
-        if (error) { console.error('Error loading seen record badges:', error.message); return []; }
-        cachedSeenRecordBadgeIds = (data && Array.isArray(data.seen_record_badge_ids)) ? data.seen_record_badge_ids : [];
-        seenRecordBadgeIdsFetchedForUserId = currentUser.id;
-        return cachedSeenRecordBadgeIds;
+        if (error) console.error('Error loading seen record badges:', error.message);
+        else if (data && Array.isArray(data.seen_record_badge_ids)) dbIds = data.seen_record_badge_ids;
       } catch (e) {
         console.error('Error loading seen record badges:', e.message);
-        return [];
       }
+      cachedSeenRecordBadgeIds = [...new Set([...dbIds, ...readLocalSeenRecordBadgeIds()])];
+      seenRecordBadgeIdsFetchedForUserId = currentUser.id;
+      return cachedSeenRecordBadgeIds;
     }
 
     // Marks every badge currently achieved as "seen", clearing the bubble — called
@@ -177,6 +188,8 @@ import {
       const ids = Object.keys(userRecordsMap);
       cachedSeenRecordBadgeIds = ids;
       seenRecordBadgeIdsFetchedForUserId = currentUser.id;
+      const localKey = seenRecordBadgesLocalKey();
+      if (localKey) { try { localStorage.setItem(localKey, JSON.stringify(ids)); } catch (e) { /* storage unavailable */ } }
       try {
         const { error } = await profilesTable.update({ seen_record_badge_ids: ids }).eq('id', currentUser.id);
         if (error) console.error('Error saving seen record badges:', error.message);

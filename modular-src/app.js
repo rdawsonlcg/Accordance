@@ -46,7 +46,7 @@ import {
   removeCordUsernameChip, renderCordThread, renderCordViewBody, renderShareSheetCordList,
   resetCordStateForLogout, resolveCordUsernames, respondToCord, saveCordCacheToStorage,
   sendCordThreadMessage, sendShareToCord, setCordLastRead, stopCordPollTimer,
-  submitNewCord, updateCordNotificationBadge
+  submitNewCord, updateCordNotificationBadge, __getCordUnreadByCordForTest
 } from './shared/cords.js';
 import {
   RECORD_BADGES_CACHE_MS, RECORD_BADGE_CHECK_SVG, RECORD_BADGE_HUE_PALETTE,
@@ -3975,6 +3975,7 @@ export {
 // scope. See build.js, which flattens these onto `window` after bundling.
 // ----------------------------------------------------------------------------
 export {
+  __getCordUnreadByCordForTest,
   openProfile,
   getProfileInitials,
   updateProfileAvatar,

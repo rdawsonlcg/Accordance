@@ -135,37 +135,6 @@ test('Cords: last-read state survives a brand new browser/origin (the actual bug
   assert.strictEqual(String(badgeEl.innerText), '1', 'only the genuinely new message should count -- a fresh origin with empty localStorage should not treat the earlier, already-read message as new too');
 });
 
-test('Cords: opening the Cords page marks everything seen — no number shows there, and it does not come back after leaving', async () => {
-  const { window } = await loadApp({
-    html: '<span id="cords-notification-badge"></span><div id="cord-view-body"></div><div id="cord-view" class="tab-content"></div>',
-    extraExportNames: [...testExports.cords, ...testExports.app],
-    supabaseOverrides: {
-      cord_messages: {
-        data: [
-          { cord_id: 1, sender_id: 'other-user', created_at: '2026-01-01T10:00:00.000Z' },
-          { cord_id: 2, sender_id: 'other-user', created_at: '2026-01-01T11:00:00.000Z' },
-        ],
-      },
-    },
-  });
-  window.__setCurrentUserForTest({ id: 'user-1' });
-  window.cordList.length = 0;
-  window.cordList.push({ id: 1, name: 'Cord One' }, { id: 2, name: 'Cord Two' });
-  const badgeEl = window.document.getElementById('cords-notification-badge');
-  const view = window.document.getElementById('cord-view');
-
-  await window.updateCordNotificationBadge();
-  assert.strictEqual(String(badgeEl.innerText), '2', 'unread while on another page');
-
-  view.classList.add('active'); // the user opens the Cords page
-  await window.updateCordNotificationBadge();
-  assert.strictEqual(badgeEl.style.display, 'none', 'no number on the Cords page itself');
-
-  view.classList.remove('active'); // ...and leaves again
-  await window.updateCordNotificationBadge();
-  assert.strictEqual(badgeEl.style.display, 'none', 'already-seen messages are never counted again');
-});
-
 test('Records: a badge earned while the Records page is open is marked seen immediately', async () => {
   const { window } = await loadApp({
     html: '<span id="records-notification-badge"></span><div id="records-view" class="tab-content active"></div>',
@@ -179,4 +148,77 @@ test('Records: a badge earned while the Records page is open is marked seen imme
   window.document.getElementById('records-view').classList.remove('active');
   await window.updateRecordsNotificationBadge();
   assert.strictEqual(badgeEl.style.display, 'none', 'still not counted after leaving the page');
+});
+
+const CORD_MESSAGES = {
+  cord_messages: {
+    data: [
+      { cord_id: 1, sender_id: 'other-user', created_at: '2026-01-01T10:00:00.000Z' },
+      { cord_id: 2, sender_id: 'other-user', created_at: '2026-01-01T11:00:00.000Z' },
+      { cord_id: 3, sender_id: 'user-1', created_at: '2026-01-01T12:00:00.000Z' },
+    ],
+  },
+};
+async function setupCordDots() {
+  const app = await loadApp({
+    html: '<span id="cords-notification-badge"></span><div id="cord-view-body"></div><div id="cord-view" class="tab-content"></div>',
+    extraExportNames: [...testExports.cords, ...testExports.app],
+    supabaseOverrides: CORD_MESSAGES,
+  });
+  const { window } = app;
+  window.__setCurrentUserForTest({ id: 'user-1' });
+  window.cordList.length = 0;
+  window.cordList.push(
+    { id: 1, name: 'Cord One', lastMessageAt: '2026-01-01T10:00:00.000Z', avatarSeed: 1 },
+    { id: 2, name: 'Cord Two', lastMessageAt: '2026-01-01T11:00:00.000Z', avatarSeed: 2 },
+    { id: 3, name: 'Cord Three', lastMessageAt: '2026-01-01T12:00:00.000Z', avatarSeed: 3 },
+  );
+  return app;
+}
+const dotFor = (window, cordId) => {
+  const items = [...window.document.querySelectorAll('.cord-list-item')];
+  const item = items.find(el => (el.getAttribute('onclick') || '').includes(`openCordThread(${cordId})`));
+  return item ? item.querySelector('.cord-unread-dot') : undefined;
+};
+
+test('Cords: a purple dot sits just left of the date on threads with unread messages, and only those', async () => {
+  const { window } = await setupCordDots();
+  await window.updateCordNotificationBadge();
+  window.renderCordViewBody();
+  assert.ok(dotFor(window, 1), 'cord 1 has an unread message from someone else');
+  assert.ok(dotFor(window, 2));
+  assert.strictEqual(dotFor(window, 3), null, 'your own message never makes a dot');
+  const dot = dotFor(window, 1);
+  assert.ok(dot.nextElementSibling.classList.contains('cord-list-item-date'), 'the dot is immediately before the date');
+});
+
+test('Cords: opening a thread clears only that thread\'s unread dot', async () => {
+  const { window } = await setupCordDots();
+  await window.updateCordNotificationBadge();
+  assert.deepStrictEqual(Object.keys(window.__getCordUnreadByCordForTest()).sort(), ['1', '2']);
+  await window.openCordThread(1);
+  await window.updateCordNotificationBadge();
+  assert.deepStrictEqual(Object.keys(window.__getCordUnreadByCordForTest()), ['2'], 'only the untouched thread keeps its dot');
+});
+
+test('Cords: the number is the count of threads with a dot (not messages), and opening the Cords page alone does not clear it', async () => {
+  const { window } = await setupCordDots();
+  const badgeEl = window.document.getElementById('cords-notification-badge');
+  window.document.getElementById('cord-view').classList.add('active'); // user is on the Cords page
+  await window.updateCordNotificationBadge();
+  assert.strictEqual(String(badgeEl.innerText), '2', 'two threads have unread messages -> 2');
+  assert.deepStrictEqual(Object.keys(window.__getCordUnreadByCordForTest()).sort(), ['1', '2']);
+  await window.openCordThread(1);
+  await window.updateCordNotificationBadge();
+  assert.strictEqual(String(badgeEl.innerText), '1', 'opening one thread drops the number by one');
+  await window.openCordThread(2);
+  await window.updateCordNotificationBadge();
+  assert.strictEqual(badgeEl.style.display, 'none', 'all threads read -> number gone');
+});
+
+test('Cords: read-state is mirrored in localStorage so it survives even if the database write fails', async () => {
+  const { window } = await setupCordDots();
+  await window.openCordThread(1);
+  const saved = JSON.parse(window.localStorage.getItem('accordance_cord_last_read_user-1'));
+  assert.ok(saved && saved['1'], 'thread 1 read time was stored locally');
 });
