@@ -112,6 +112,8 @@
        Profile avatar on the right. White icons on the gradient; the selected
        tab turns into a white pill with its icon/label in purple. */
     .user-bar { gap: 10px; }
+    /* Desktop: Read / Study sit just left of the Profile avatar. */
+    @media (min-width: 901px) { .header-nav { margin-left: auto; } }
     .header-nav { display: flex; align-items: center; gap: 8px; }
     .header-nav .nav-btn { flex: none; min-width: 64px; padding: 6px 14px; color: #ffffff; border-radius: 14px; }
     .header-nav .nav-favicon { width: 32px; height: 22px; filter: brightness(0) invert(1); }
@@ -540,7 +542,6 @@
       .note-panel-resize::after { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--border-color); }
       body.note-panel-open .container { padding-right: var(--spacing-md); }
       body.note-panel-open { padding-bottom: calc(var(--note-panel-height, 55dvh) + 24px + env(safe-area-inset-bottom)); }
-      .note-fab { top: auto; bottom: calc(40px + env(safe-area-inset-bottom)); transform: none; }
       .note-panel-hint { display: none; }
     }
 
@@ -10167,7 +10168,7 @@ ${url}`;
     const restore = () => {
       const prefs = readNotePanelPrefs();
       applyNotePanelSize(prefs);
-      if (prefs.open) openNotePanel();
+      if (prefs.open !== false) openNotePanel();
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", restore);
     else restore();
