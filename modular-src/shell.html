@@ -498,18 +498,6 @@
     #bible-tab.note-panel-body #bible-book-chapter-row { position: sticky; top: 0; z-index: 2; background: var(--card-bg); padding-top: 6px; }
     #bible-tab.note-panel-body #bible-book-chapter-row > div { flex-direction: row !important; flex-wrap: wrap; justify-content: center; gap: 6px !important; padding-bottom: 6px !important; }
     #bible-tab.note-panel-body #bible-book-chapter-row select { font-size: 15px !important; }
-    /* Quick-jot box */
-    .note-jot { display: none; padding: 8px 0 4px; border-bottom: 1px solid var(--border-color); }
-    #bible-tab.note-panel-body .note-jot { display: block; }
-    .note-jot-row { display: flex; gap: 6px; align-items: stretch; }
-    .note-jot-row select { flex: 0 0 auto; font-size: 12px; max-width: 96px; }
-    .note-jot-row textarea { flex: 1 1 auto; min-width: 0; min-height: 36px; resize: vertical; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: var(--border-radius); background: var(--card-bg); color: var(--text-main); }
-    .note-jot-btn { width: auto; padding: 4px 12px; font-size: 13px; }
-    .note-chapter-notes { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
-    .note-chapter-notes summary { cursor: pointer; padding: 2px 0; }
-    .chapter-note-item { display: block; width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px dashed var(--border-color); padding: 5px 2px; cursor: pointer; color: var(--text-main); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; }
-    .chapter-note-item:hover { color: var(--primary-color); }
-    .chapter-note-empty { padding: 4px 2px; font-style: italic; }
     /* Stacked layout: verse text full width, note directly beneath it. */
     #bible-tab.note-panel-body .bible-grid,
     #bible-tab.note-panel-body .bible-grid.collapse-notes,
@@ -525,10 +513,22 @@
     .margin-note-card.note-empty .add-note-btn { display: inline-block; }
     .margin-note-card.note-empty .note-editor { display: none; }
     .note-editor .margin-note-header { justify-content: flex-end; gap: 8px; margin-bottom: 2px; }
-    .note-editor textarea { border: 1px solid var(--border-color) !important; border-radius: var(--border-radius) !important; min-height: 54px; }
+    /* Notes show their first two lines; longer ones get a chevron that opens the full note
+       (focusing the box to type opens it fully too). */
+    .note-editor textarea { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--border-color) !important; border-radius: var(--border-radius) !important; line-height: 1.5; font-size: 14px; padding: 8px 10px; resize: none; overflow: hidden; max-height: calc(3em + 18px); }
+    .note-editor.expanded textarea { max-height: none; }
+    .note-expand-btn { display: none; width: 100%; justify-content: center; align-items: center; background: transparent; border: none; padding: 2px 0 0; cursor: pointer; color: var(--text-muted); }
+    .note-expand-btn:hover { color: var(--primary-color); }
+    .note-expand-btn svg { transition: transform 0.18s ease; }
+    .note-editor.note-overflow .note-expand-btn { display: flex; }
+    .note-editor.expanded .note-expand-btn svg { transform: rotate(180deg); }
     /* Highlight color: a small dot instead of a labeled dropdown. */
     .note-color-dot { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid var(--border-color); cursor: pointer; color: #222; }
     .note-color-dot option { color: #222; background: #fff; }
+    @media (min-width: 901px) {
+      .note-panel-header { padding-left: 32px; padding-right: 28px; }
+      #bible-tab.note-panel-body { padding: 0 32px 32px; }
+    }
     body.note-panel-open .container { padding-right: calc(var(--note-panel-width, min(460px, 42vw)) + var(--spacing-md)); }
     /* Reopen control: a slim tab on the right edge (desktop) / a pill (phones). */
     .note-fab { display: none; position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 940; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 12px 0 0 12px; cursor: pointer; background: #fff; border: 1px solid var(--border-color); border-right: none; box-shadow: -2px 2px 12px rgba(99,102,241,0.25); font-family: var(--font-heading); font-weight: 600; font-size: 13px; writing-mode: vertical-rl; }
@@ -1477,17 +1477,6 @@
              so the book/chapter <select> elements it holds stay the SAME DOM nodes
              across re-renders — see renderBibleControlsRow(). -->
         <div id="bible-book-chapter-row"></div>
-        <div id="note-jot" class="note-jot">
-          <div class="note-jot-row">
-            <select id="note-jot-verse" aria-label="Verse to add the note to"></select>
-            <textarea id="note-jot-text" rows="2" placeholder="Jot a thought&hellip;" onkeydown="if ((event.ctrlKey || event.metaKey) &amp;&amp; event.key === 'Enter') { event.preventDefault(); submitNoteJot(); }"></textarea>
-            <button type="button" class="btn note-jot-btn" onclick="submitNoteJot()">Add</button>
-          </div>
-          <details class="note-chapter-notes">
-            <summary>Notes in this chapter (<span id="note-chapter-notes-count">0</span>)</summary>
-            <div id="note-chapter-notes-list"></div>
-          </details>
-        </div>
         <div id="bible-text"></div>
         <div id="pagination-area" class="pagination"></div>
       </div>

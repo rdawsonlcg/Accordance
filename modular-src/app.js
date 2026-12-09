@@ -1417,7 +1417,6 @@ export {
     // The Note (verse-by-verse Bible + margin notes) view, docked beside/below
     // whatever tab is showing, so notes can be made while on Read or Study.
     const NOTE_PANEL_PREFS_KEY = 'accordance_note_panel_v1';
-    let noteRenderedVerses = [];
 
     function readNotePanelPrefs() {
       try { return JSON.parse(localStorage.getItem(NOTE_PANEL_PREFS_KEY)) || {}; } catch (e) { return {}; }
@@ -1452,6 +1451,7 @@ export {
       panel.classList.add('open');
       document.body.classList.add('note-panel-open');
       writeNotePanelPrefs({ open: true });
+      scheduleNoteOverflowRefresh();
     }
     function closeNotePanel() {
       const panel = document.getElementById('note-panel');
@@ -1512,6 +1512,7 @@ export {
         dragging = false;
         document.body.classList.remove('note-panel-resizing');
         if (lastSize) writeNotePanelPrefs(lastSize);
+        scheduleNoteOverflowRefresh();
       };
       document.addEventListener('pointerup', endDrag);
       document.addEventListener('pointercancel', endDrag);
@@ -1529,6 +1530,12 @@ export {
         if (e.key === 'n' || e.key === 'N') { e.preventDefault(); toggleNotePanel(); }
       });
 
+      let overflowResizeTimer = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(overflowResizeTimer);
+        overflowResizeTimer = setTimeout(scheduleNoteOverflowRefresh, 120);
+      });
+
       const restore = () => {
         const prefs = readNotePanelPrefs();
         applyNotePanelSize(prefs);
@@ -1542,7 +1549,7 @@ export {
     installNotePanelGlobalHandlers();
 
     // Shows a verse's note editor (the "+ Add note" button swaps for the
-    // textarea), focuses it, and makes it the verse the quick-jot box targets.
+    // textarea), focuses it, and and focuses it.
     function revealNoteEditor(rowIndex) {
       const card = document.getElementById(`margin-card-${rowIndex}`);
       if (card) card.classList.remove('note-empty');
@@ -1550,7 +1557,6 @@ export {
     function openNoteEditor(rowIndex) {
       if (!ensureLoggedInFor('Sign in to add margin notes.')) return;
       revealNoteEditor(rowIndex);
-      noteJotSelectRow(rowIndex);
       const textEl = document.getElementById(`textarea-${rowIndex}`);
       if (textEl) textEl.focus();
     }
@@ -1566,64 +1572,65 @@ export {
       if (textEl.value.trim() === '' && isBlack) card.classList.add('note-empty');
     }
 
-    // --- Quick-jot box: add a thought to a chosen verse without scrolling ---
-    function populateNoteJotVerses(verses) {
-      const sel = document.getElementById('note-jot-verse');
-      if (!sel) return;
-      const prev = sel.value;
-      sel.innerHTML = verses.map(v => {
-        const ci = v.reference.indexOf(':');
-        const num = ci !== -1 ? v.reference.substring(ci + 1) : v.reference;
-        return `<option value="${Number(v.rowIndex)}">Verse ${escapeHtml(num)}</option>`;
-      }).join('');
-      if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+    // --- Two-line note boxes ---
+    // A note shows its first two lines; if it's longer, a chevron below it opens the
+    // full note. Focusing the box (to type) opens it fully too, and it folds back on
+    // blur unless the user pinned it open with the chevron.
+    function noteTwoLineLimit(ta) {
+      const cs = window.getComputedStyle(ta);
+      let lh = parseFloat(cs.lineHeight);
+      if (!isFinite(lh)) lh = (parseFloat(cs.fontSize) || 14) * 1.5;
+      return lh * 2 + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
     }
-    function noteJotSelectRow(rowIndex) {
-      const sel = document.getElementById('note-jot-verse');
-      if (sel && [...sel.options].some(o => o.value === String(rowIndex))) sel.value = String(rowIndex);
+    function updateNoteOverflow(rowIndex) {
+      const ta = document.getElementById(`textarea-${rowIndex}`);
+      const editor = ta ? ta.closest('.note-editor') : null;
+      if (!ta || !editor) return;
+      const expanded = editor.classList.contains('expanded');
+      if (expanded) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+      else ta.style.height = '';
+      editor.classList.toggle('note-overflow', ta.scrollHeight > noteTwoLineLimit(ta) + 2);
+      const btn = editor.querySelector('.note-expand-btn');
+      if (btn) {
+        btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        btn.setAttribute('aria-label', expanded ? 'Show less' : 'Show full note');
+        btn.title = expanded ? 'Show less' : 'Show full note';
+      }
     }
-    function submitNoteJot() {
-      if (!ensureLoggedInFor('Sign in to add margin notes.')) return;
-      const sel = document.getElementById('note-jot-verse');
-      const box = document.getElementById('note-jot-text');
-      if (!sel || !box) return;
-      const text = box.value.trim();
-      if (!text) return;
-      const rowIndex = sel.value;
-      const textEl = document.getElementById(`textarea-${rowIndex}`);
-      const verse = noteRenderedVerses.find(v => String(v.rowIndex) === String(rowIndex));
-      if (!textEl || !verse) return;
-      const existing = textEl.value.replace(/\s+$/, '');
-      textEl.value = existing ? `${existing}\n${text}` : text;
-      revealNoteEditor(rowIndex);
-      autoSaveUserNote(rowIndex, verse.reference);
-      box.value = '';
-    }
-
-    // "Notes in this chapter" list under the jot box.
-    function refreshChapterNotesList() {
-      const listEl = document.getElementById('note-chapter-notes-list');
-      const countEl = document.getElementById('note-chapter-notes-count');
-      if (!listEl || !countEl) return;
-      const items = [];
-      noteRenderedVerses.forEach(v => {
-        const n = window.userMarginNotes && window.userMarginNotes[v.reference];
-        if (!n || !n.text || !n.text.trim()) return;
-        const ci = v.reference.indexOf(':');
-        const num = ci !== -1 ? v.reference.substring(ci + 1) : v.reference;
-        const snippet = n.text.trim().replace(/\s+/g, ' ');
-        const safeRowIndex = Number(v.rowIndex);
-        items.push(`<button type="button" class="chapter-note-item" onclick="jumpToNoteVerse(${safeRowIndex})"><b>${escapeHtml(num)}</b> ${escapeHtml(snippet.length > 70 ? snippet.slice(0, 70) + '…' : snippet)}</button>`);
+    function refreshAllNoteOverflow() {
+      document.querySelectorAll('#bible-text textarea[id^="textarea-"]').forEach(ta => {
+        updateNoteOverflow(ta.id.replace('textarea-', ''));
       });
-      countEl.textContent = String(items.length);
-      listEl.innerHTML = items.length ? items.join('') : '<div class="chapter-note-empty">No notes in this chapter yet.</div>';
     }
-    function jumpToNoteVerse(rowIndex) {
-      const el = document.getElementById(`verse-row-${rowIndex}`);
-      if (!el) return;
-      if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('share-highlight');
-      setTimeout(() => el.classList.remove('share-highlight'), 2000);
+    function scheduleNoteOverflowRefresh() {
+      refreshAllNoteOverflow();
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(refreshAllNoteOverflow);
+    }
+    function onNoteFocus(rowIndex) {
+      const ta = document.getElementById(`textarea-${rowIndex}`);
+      const editor = ta ? ta.closest('.note-editor') : null;
+      if (!editor) return;
+      editor.classList.add('expanded');
+      updateNoteOverflow(rowIndex);
+    }
+    function onNoteBlur(rowIndex) {
+      const ta = document.getElementById(`textarea-${rowIndex}`);
+      const editor = ta ? ta.closest('.note-editor') : null;
+      if (!editor) return;
+      if (!editor.dataset.pinned) editor.classList.remove('expanded');
+      updateNoteOverflow(rowIndex);
+    }
+    function onNoteInput(rowIndex) {
+      updateNoteOverflow(rowIndex);
+    }
+    function toggleNoteExpanded(rowIndex) {
+      const ta = document.getElementById(`textarea-${rowIndex}`);
+      const editor = ta ? ta.closest('.note-editor') : null;
+      if (!editor) return;
+      const nowExpanded = !editor.classList.contains('expanded');
+      editor.classList.toggle('expanded', nowExpanded);
+      if (nowExpanded) editor.dataset.pinned = '1'; else delete editor.dataset.pinned;
+      updateNoteOverflow(rowIndex);
     }
 
     function switchTab(tabId) {
@@ -2189,7 +2196,6 @@ export {
       // shouldn't wait on the debounce below.
       if (!window.userMarginNotes) window.userMarginNotes = {};
       window.userMarginNotes[verseRef] = { color, text };
-      refreshChapterNotesList();
 
       // Debounce the actual network save: this function runs on every
       // keystroke, and an upsert (plus the badge re-check it triggers) on
@@ -2382,7 +2388,8 @@ export {
                   </select>
                 </div>
               </div>
-              <textarea id="textarea-${v.rowIndex}" style="color: ${noteColor};" placeholder="Add margin note..." onfocus="if (!ensureLoggedInFor('Sign in to add margin notes.')) this.blur(); else noteJotSelectRow(${v.rowIndex});" onblur="collapseNoteIfEmpty(${v.rowIndex}, event)" oninput="autoSaveUserNote(${v.rowIndex}, '${v.reference}')">${escapeHtml(noteObj.text)}</textarea>
+              <textarea id="textarea-${v.rowIndex}" style="color: ${noteColor};" placeholder="Add margin note..." onfocus="if (!ensureLoggedInFor('Sign in to add margin notes.')) this.blur(); else onNoteFocus(${v.rowIndex});" onblur="collapseNoteIfEmpty(${v.rowIndex}, event); onNoteBlur(${v.rowIndex})" oninput="autoSaveUserNote(${v.rowIndex}, '${v.reference}'); onNoteInput(${v.rowIndex})">${escapeHtml(noteObj.text)}</textarea>
+              <button type="button" class="note-expand-btn" onmousedown="event.preventDefault()" onclick="toggleNoteExpanded(${v.rowIndex})" title="Show full note" aria-label="Show full note" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
             </div>
           </div>
           <div class="margin-note-card church-resource-column-cell" id="church-resources-card-${v.rowIndex}">
@@ -2424,10 +2431,8 @@ export {
       
       verses.forEach(v => { updateChurchResourcesDOM(v.rowIndex, v.reference); });
 
-      noteRenderedVerses = verses;
       rememberNoteChapter(title);
-      populateNoteJotVerses(verses);
-      refreshChapterNotesList();
+      scheduleNoteOverflowRefresh();
     }
 
 
@@ -3982,9 +3987,10 @@ export {
   updateProfileNotificationBadge,
   openNoteEditor,
   collapseNoteIfEmpty,
-  noteJotSelectRow,
-  submitNoteJot,
-  jumpToNoteVerse,
+  onNoteFocus,
+  onNoteBlur,
+  onNoteInput,
+  toggleNoteExpanded,
   openNotePanel,
   closeNotePanel,
   toggleNotePanel,

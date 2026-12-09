@@ -44,7 +44,7 @@ import {
   escapeHtml, fixMojibakeText, currentUser, loadChapterByReference,
   shareFoundationsClass, shareFoundationsSession, switchStudySubTab, switchTab,
   updateStudyNotificationBadges, BIBLE_STUDIES_BOOK_ORDER,
-  openNoteEditor, noteJotSelectRow
+  openNoteEditor
 } from '../app.js';
 
     export function openFoundationsVideoPlayer(classId, sessionIdx, startVIdx) {
@@ -999,7 +999,6 @@ import {
             });
           }
           if (focusNote && currentUser) openNoteEditor(matched.rowIndex);
-          else noteJotSelectRow(matched.rowIndex);
         }, 300);
       }
     }

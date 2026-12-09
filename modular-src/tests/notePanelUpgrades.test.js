@@ -1,5 +1,5 @@
 // tests/notePanelUpgrades.test.js — the Note panel's UX upgrades: stacked
-// notes with "+ Add note", color dot, quick-jot box, chapter notes list,
+// notes with "+ Add note", color dot, two-line note clamp with expand chevron,
 // remembered state/size, keyboard shortcut, drag-resize, Study pencil buttons.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -11,10 +11,6 @@ const HTML = `
     <div id="bible-tab" class="note-panel-body">
       <select id="translation-select"></select>
       <div id="bible-book-chapter-row"></div>
-      <select id="note-jot-verse"></select>
-      <textarea id="note-jot-text"></textarea>
-      <span id="note-chapter-notes-count"></span>
-      <div id="note-chapter-notes-list"></div>
       <div id="bible-text"></div>
       <div id="pagination-area"></div>
     </div>
@@ -75,35 +71,6 @@ test('signed-out users get the sign-in prompt instead of an editor', async () =>
   assert.strictEqual($(window, 'login-screen').style.display, 'flex');
 });
 
-test('quick-jot appends to the chosen verse, saves it, and updates the chapter notes list', async () => {
-  const { window, calls } = await setup({ notes: { 'Genesis 1:2': { color: '#000000', text: 'first' } } });
-  const sel = $(window, 'note-jot-verse');
-  assert.strictEqual(sel.options.length, 2);
-  sel.value = '2';
-  $(window, 'note-jot-text').value = 'second';
-  window.submitNoteJot();
-  assert.strictEqual($(window, 'textarea-2').value, 'first\nsecond');
-  assert.strictEqual(window.userMarginNotes['Genesis 1:2'].text, 'first\nsecond');
-  assert.strictEqual($(window, 'note-jot-text').value, '', 'jot box clears');
-  assert.strictEqual($(window, 'note-chapter-notes-count').textContent, '1');
-  assert.ok($(window, 'note-chapter-notes-list').textContent.includes('first second'));
-  assert.ok(Array.isArray(calls) || calls !== undefined);
-});
-
-test('quick-jot on an empty verse opens its editor', async () => {
-  const { window } = await setup();
-  $(window, 'note-jot-verse').value = '1';
-  $(window, 'note-jot-text').value = 'a thought';
-  window.submitNoteJot();
-  assert.ok(!$(window, 'margin-card-1').classList.contains('note-empty'));
-  assert.strictEqual($(window, 'textarea-1').value, 'a thought');
-});
-
-test('chapter notes list items escape note text', async () => {
-  const { window } = await setup({ notes: { 'Genesis 1:1': { color: '#000000', text: '<img src=x onerror=alert(1)>' } } });
-  assert.strictEqual($(window, 'note-chapter-notes-list').querySelector('img'), null);
-});
-
 test('open state, chapter and size are remembered', async () => {
   const { window } = await setup();
   window.openNotePanel();
@@ -117,12 +84,13 @@ test('open state, chapter and size are remembered', async () => {
 test('"N" toggles the panel, Escape closes it, and typing in a field is ignored', async () => {
   const { window } = await setup();
   const doc = window.document;
+  window.closeNotePanel(); // the panel now starts open by default
   const press = (target, key) => target.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   press(doc.body, 'n');
   assert.ok(window.isNotePanelOpen());
   press(doc.body, 'Escape');
   assert.ok(!window.isNotePanelOpen());
-  press($(window, 'note-jot-text'), 'n');
+  press($(window, 'textarea-1'), 'n');
   assert.ok(!window.isNotePanelOpen(), 'ignored while typing');
   $(window, 'login-screen').style.display = 'flex';
   press(doc.body, 'n');
@@ -147,4 +115,59 @@ test('Study scripture links get a pencil button that opens the note editor', asy
   assert.ok(html.includes("navigateToVerseReference('Genesis 1:1-2')"));
   assert.ok(html.includes("navigateToVerseReference('Genesis 1:1-2', true)"));
   assert.ok(html.includes('scripture-note-btn'));
+});
+
+// ---- two-line note boxes with an expand chevron ----
+const editorOf = (window, n) => $(window, `textarea-${n}`).closest('.note-editor');
+const withHeight = (window, n, scrollHeight) =>
+  Object.defineProperty($(window, `textarea-${n}`), 'scrollHeight', { value: scrollHeight, configurable: true });
+
+test('a note longer than two lines gets an expand chevron; a short one does not', async () => {
+  const { window } = await setup({ notes: { 'Genesis 1:1': { color: '#000000', text: 'long' }, 'Genesis 1:2': { color: '#000000', text: 'short' } } });
+  withHeight(window, 1, 200);
+  withHeight(window, 2, 30);
+  window.onNoteInput(1);
+  window.onNoteInput(2);
+  assert.ok(editorOf(window, 1).classList.contains('note-overflow'));
+  assert.ok(!editorOf(window, 2).classList.contains('note-overflow'));
+  assert.ok(editorOf(window, 1).querySelector('.note-expand-btn'));
+});
+
+test('the chevron opens the full note and closes it again; the note box itself is not height-restricted when open', async () => {
+  const { window } = await setup({ notes: { 'Genesis 1:1': { color: '#000000', text: 'long' } } });
+  withHeight(window, 1, 200);
+  window.onNoteInput(1);
+  const editor = editorOf(window, 1);
+  const btn = editor.querySelector('.note-expand-btn');
+  btn.click();
+  assert.ok(editor.classList.contains('expanded'));
+  assert.strictEqual($(window, 'textarea-1').style.height, '200px', 'grows to show the whole note');
+  assert.strictEqual(btn.getAttribute('aria-expanded'), 'true');
+  btn.click();
+  assert.ok(!editor.classList.contains('expanded'));
+  assert.strictEqual($(window, 'textarea-1').style.height, '');
+});
+
+test('clicking into a note opens it fully to type; it folds back on blur unless pinned open with the chevron', async () => {
+  const { window } = await setup({ notes: { 'Genesis 1:1': { color: '#000000', text: 'long' } } });
+  withHeight(window, 1, 200);
+  window.onNoteInput(1);
+  const editor = editorOf(window, 1);
+  $(window, 'textarea-1').focus();
+  assert.ok(editor.classList.contains('expanded'), 'focus opens it');
+  $(window, 'textarea-1').blur();
+  assert.ok(!editor.classList.contains('expanded'), 'blur folds it back');
+  editor.querySelector('.note-expand-btn').click(); // pin open
+  $(window, 'textarea-1').focus();
+  $(window, 'textarea-1').blur();
+  assert.ok(editor.classList.contains('expanded'), 'a pinned-open note stays open');
+});
+
+test('shell.html: jot/"Notes in this chapter" section is gone; note boxes clamp to two lines; desktop panel has wider side gutters', () => {
+  const shell = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shell.html'), 'utf8');
+  for (const gone of ['note-jot', 'note-chapter-notes', 'Jot a thought', 'chapter-note-item']) {
+    assert.ok(!shell.includes(gone), `${gone} should be gone`);
+  }
+  assert.ok(/\.note-editor textarea \{[^}]*max-height: calc\(3em \+ 18px\)/.test(shell), 'two-line clamp');
+  assert.ok(shell.includes('@media (min-width: 901px) {\n      .note-panel-header { padding-left: 32px; padding-right: 28px; }\n      #bible-tab.note-panel-body { padding: 0 32px 32px; }'), 'desktop gutters');
 });

@@ -498,18 +498,6 @@
     #bible-tab.note-panel-body #bible-book-chapter-row { position: sticky; top: 0; z-index: 2; background: var(--card-bg); padding-top: 6px; }
     #bible-tab.note-panel-body #bible-book-chapter-row > div { flex-direction: row !important; flex-wrap: wrap; justify-content: center; gap: 6px !important; padding-bottom: 6px !important; }
     #bible-tab.note-panel-body #bible-book-chapter-row select { font-size: 15px !important; }
-    /* Quick-jot box */
-    .note-jot { display: none; padding: 8px 0 4px; border-bottom: 1px solid var(--border-color); }
-    #bible-tab.note-panel-body .note-jot { display: block; }
-    .note-jot-row { display: flex; gap: 6px; align-items: stretch; }
-    .note-jot-row select { flex: 0 0 auto; font-size: 12px; max-width: 96px; }
-    .note-jot-row textarea { flex: 1 1 auto; min-width: 0; min-height: 36px; resize: vertical; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: var(--border-radius); background: var(--card-bg); color: var(--text-main); }
-    .note-jot-btn { width: auto; padding: 4px 12px; font-size: 13px; }
-    .note-chapter-notes { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
-    .note-chapter-notes summary { cursor: pointer; padding: 2px 0; }
-    .chapter-note-item { display: block; width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px dashed var(--border-color); padding: 5px 2px; cursor: pointer; color: var(--text-main); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; }
-    .chapter-note-item:hover { color: var(--primary-color); }
-    .chapter-note-empty { padding: 4px 2px; font-style: italic; }
     /* Stacked layout: verse text full width, note directly beneath it. */
     #bible-tab.note-panel-body .bible-grid,
     #bible-tab.note-panel-body .bible-grid.collapse-notes,
@@ -525,10 +513,22 @@
     .margin-note-card.note-empty .add-note-btn { display: inline-block; }
     .margin-note-card.note-empty .note-editor { display: none; }
     .note-editor .margin-note-header { justify-content: flex-end; gap: 8px; margin-bottom: 2px; }
-    .note-editor textarea { border: 1px solid var(--border-color) !important; border-radius: var(--border-radius) !important; min-height: 54px; }
+    /* Notes show their first two lines; longer ones get a chevron that opens the full note
+       (focusing the box to type opens it fully too). */
+    .note-editor textarea { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--border-color) !important; border-radius: var(--border-radius) !important; line-height: 1.5; font-size: 14px; padding: 8px 10px; resize: none; overflow: hidden; max-height: calc(3em + 18px); }
+    .note-editor.expanded textarea { max-height: none; }
+    .note-expand-btn { display: none; width: 100%; justify-content: center; align-items: center; background: transparent; border: none; padding: 2px 0 0; cursor: pointer; color: var(--text-muted); }
+    .note-expand-btn:hover { color: var(--primary-color); }
+    .note-expand-btn svg { transition: transform 0.18s ease; }
+    .note-editor.note-overflow .note-expand-btn { display: flex; }
+    .note-editor.expanded .note-expand-btn svg { transform: rotate(180deg); }
     /* Highlight color: a small dot instead of a labeled dropdown. */
     .note-color-dot { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid var(--border-color); cursor: pointer; color: #222; }
     .note-color-dot option { color: #222; background: #fff; }
+    @media (min-width: 901px) {
+      .note-panel-header { padding-left: 32px; padding-right: 28px; }
+      #bible-tab.note-panel-body { padding: 0 32px 32px; }
+    }
     body.note-panel-open .container { padding-right: calc(var(--note-panel-width, min(460px, 42vw)) + var(--spacing-md)); }
     /* Reopen control: a slim tab on the right edge (desktop) / a pill (phones). */
     .note-fab { display: none; position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 940; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 12px 0 0 12px; cursor: pointer; background: #fff; border: 1px solid var(--border-color); border-right: none; box-shadow: -2px 2px 12px rgba(99,102,241,0.25); font-family: var(--font-heading); font-weight: 600; font-size: 13px; writing-mode: vertical-rl; }
@@ -1477,17 +1477,6 @@
              so the book/chapter <select> elements it holds stay the SAME DOM nodes
              across re-renders — see renderBibleControlsRow(). -->
         <div id="bible-book-chapter-row"></div>
-        <div id="note-jot" class="note-jot">
-          <div class="note-jot-row">
-            <select id="note-jot-verse" aria-label="Verse to add the note to"></select>
-            <textarea id="note-jot-text" rows="2" placeholder="Jot a thought&hellip;" onkeydown="if ((event.ctrlKey || event.metaKey) &amp;&amp; event.key === 'Enter') { event.preventDefault(); submitNoteJot(); }"></textarea>
-            <button type="button" class="btn note-jot-btn" onclick="submitNoteJot()">Add</button>
-          </div>
-          <details class="note-chapter-notes">
-            <summary>Notes in this chapter (<span id="note-chapter-notes-count">0</span>)</summary>
-            <div id="note-chapter-notes-list"></div>
-          </details>
-        </div>
         <div id="bible-text"></div>
         <div id="pagination-area" class="pagination"></div>
       </div>
@@ -2383,7 +2372,6 @@ var __App = (() => {
     importHardcodedTWCourseToDB: () => importHardcodedTWCourseToDB,
     initAudio: () => initAudio,
     isNotePanelOpen: () => isNotePanelOpen,
-    jumpToNoteVerse: () => jumpToNoteVerse,
     jumpToPlanDay: () => jumpToPlanDay,
     lastMainTabId: () => lastMainTabId,
     linkifyMessageContent: () => linkifyMessageContent,
@@ -2395,7 +2383,9 @@ var __App = (() => {
     navigateChapter: () => navigateChapter,
     navigateToVerseReference: () => navigateToVerseReference,
     normalizeTWLessonQuizzes: () => normalizeTWLessonQuizzes2,
-    noteJotSelectRow: () => noteJotSelectRow,
+    onNoteBlur: () => onNoteBlur,
+    onNoteFocus: () => onNoteFocus,
+    onNoteInput: () => onNoteInput,
     openBookAdminView: () => openBookAdminView,
     openBookVideoPlayer: () => openBookVideoPlayer,
     openChurchResourceVideo: () => openChurchResourceVideo,
@@ -2476,7 +2466,6 @@ var __App = (() => {
     startEditChurchResource: () => startEditChurchResource,
     stopMiniPlayerMedia: () => stopMiniPlayerMedia,
     submitNewCord: () => submitNewCord,
-    submitNoteJot: () => submitNoteJot,
     switchPlanSubTab: () => switchPlanSubTab,
     switchStudySubTab: () => switchStudySubTab,
     switchTab: () => switchTab,
@@ -2491,6 +2480,7 @@ var __App = (() => {
     toggleFsvPlaylist: () => toggleFsvPlaylist,
     toggleLineUponLineAddForm: () => toggleLineUponLineAddForm,
     toggleMiniPlayerPlayback: () => toggleMiniPlayerPlayback,
+    toggleNoteExpanded: () => toggleNoteExpanded,
     toggleNotePanel: () => toggleNotePanel,
     toggleNotesCollapse: () => toggleNotesCollapse,
     togglePlanDay: () => togglePlanDay,
@@ -4514,7 +4504,6 @@ ${titlesToImport.join(", ")}`)) return;
           });
         }
         if (focusNote && currentUser) openNoteEditor(matched.rowIndex);
-        else noteJotSelectRow(matched.rowIndex);
       }, 300);
     }
   }
@@ -10113,7 +10102,6 @@ ${url}`;
   }
   installProfileBadgeObserver();
   var NOTE_PANEL_PREFS_KEY = "accordance_note_panel_v1";
-  var noteRenderedVerses = [];
   function readNotePanelPrefs() {
     try {
       return JSON.parse(localStorage.getItem(NOTE_PANEL_PREFS_KEY)) || {};
@@ -10151,6 +10139,7 @@ ${url}`;
     panel.classList.add("open");
     document.body.classList.add("note-panel-open");
     writeNotePanelPrefs({ open: true });
+    scheduleNoteOverflowRefresh();
   }
   function closeNotePanel() {
     const panel = document.getElementById("note-panel");
@@ -10216,6 +10205,7 @@ ${url}`;
       dragging = false;
       document.body.classList.remove("note-panel-resizing");
       if (lastSize) writeNotePanelPrefs(lastSize);
+      scheduleNoteOverflowRefresh();
     };
     document.addEventListener("pointerup", endDrag);
     document.addEventListener("pointercancel", endDrag);
@@ -10235,6 +10225,11 @@ ${url}`;
         toggleNotePanel();
       }
     });
+    let overflowResizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(overflowResizeTimer);
+      overflowResizeTimer = setTimeout(scheduleNoteOverflowRefresh, 120);
+    });
     const restore = () => {
       const prefs = readNotePanelPrefs();
       applyNotePanelSize(prefs);
@@ -10251,7 +10246,6 @@ ${url}`;
   function openNoteEditor(rowIndex) {
     if (!ensureLoggedInFor("Sign in to add margin notes.")) return;
     revealNoteEditor(rowIndex);
-    noteJotSelectRow(rowIndex);
     const textEl = document.getElementById(`textarea-${rowIndex}`);
     if (textEl) textEl.focus();
   }
@@ -10264,62 +10258,64 @@ ${url}`;
     const isBlack = !selectEl || selectEl.value.toLowerCase() === "#000000";
     if (textEl.value.trim() === "" && isBlack) card.classList.add("note-empty");
   }
-  function populateNoteJotVerses(verses) {
-    const sel = document.getElementById("note-jot-verse");
-    if (!sel) return;
-    const prev = sel.value;
-    sel.innerHTML = verses.map((v) => {
-      const ci = v.reference.indexOf(":");
-      const num = ci !== -1 ? v.reference.substring(ci + 1) : v.reference;
-      return `<option value="${Number(v.rowIndex)}">Verse ${escapeHtml(num)}</option>`;
-    }).join("");
-    if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  function noteTwoLineLimit(ta) {
+    const cs = window.getComputedStyle(ta);
+    let lh = parseFloat(cs.lineHeight);
+    if (!isFinite(lh)) lh = (parseFloat(cs.fontSize) || 14) * 1.5;
+    return lh * 2 + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
   }
-  function noteJotSelectRow(rowIndex) {
-    const sel = document.getElementById("note-jot-verse");
-    if (sel && [...sel.options].some((o) => o.value === String(rowIndex))) sel.value = String(rowIndex);
+  function updateNoteOverflow(rowIndex) {
+    const ta = document.getElementById(`textarea-${rowIndex}`);
+    const editor = ta ? ta.closest(".note-editor") : null;
+    if (!ta || !editor) return;
+    const expanded = editor.classList.contains("expanded");
+    if (expanded) {
+      ta.style.height = "auto";
+      ta.style.height = ta.scrollHeight + "px";
+    } else ta.style.height = "";
+    editor.classList.toggle("note-overflow", ta.scrollHeight > noteTwoLineLimit(ta) + 2);
+    const btn = editor.querySelector(".note-expand-btn");
+    if (btn) {
+      btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+      btn.setAttribute("aria-label", expanded ? "Show less" : "Show full note");
+      btn.title = expanded ? "Show less" : "Show full note";
+    }
   }
-  function submitNoteJot() {
-    if (!ensureLoggedInFor("Sign in to add margin notes.")) return;
-    const sel = document.getElementById("note-jot-verse");
-    const box = document.getElementById("note-jot-text");
-    if (!sel || !box) return;
-    const text = box.value.trim();
-    if (!text) return;
-    const rowIndex = sel.value;
-    const textEl = document.getElementById(`textarea-${rowIndex}`);
-    const verse = noteRenderedVerses.find((v) => String(v.rowIndex) === String(rowIndex));
-    if (!textEl || !verse) return;
-    const existing = textEl.value.replace(/\s+$/, "");
-    textEl.value = existing ? `${existing}
-${text}` : text;
-    revealNoteEditor(rowIndex);
-    autoSaveUserNote(rowIndex, verse.reference);
-    box.value = "";
-  }
-  function refreshChapterNotesList() {
-    const listEl = document.getElementById("note-chapter-notes-list");
-    const countEl = document.getElementById("note-chapter-notes-count");
-    if (!listEl || !countEl) return;
-    const items = [];
-    noteRenderedVerses.forEach((v) => {
-      const n = window.userMarginNotes && window.userMarginNotes[v.reference];
-      if (!n || !n.text || !n.text.trim()) return;
-      const ci = v.reference.indexOf(":");
-      const num = ci !== -1 ? v.reference.substring(ci + 1) : v.reference;
-      const snippet = n.text.trim().replace(/\s+/g, " ");
-      const safeRowIndex = Number(v.rowIndex);
-      items.push(`<button type="button" class="chapter-note-item" onclick="jumpToNoteVerse(${safeRowIndex})"><b>${escapeHtml(num)}</b> ${escapeHtml(snippet.length > 70 ? snippet.slice(0, 70) + "\u2026" : snippet)}</button>`);
+  function refreshAllNoteOverflow() {
+    document.querySelectorAll('#bible-text textarea[id^="textarea-"]').forEach((ta) => {
+      updateNoteOverflow(ta.id.replace("textarea-", ""));
     });
-    countEl.textContent = String(items.length);
-    listEl.innerHTML = items.length ? items.join("") : '<div class="chapter-note-empty">No notes in this chapter yet.</div>';
   }
-  function jumpToNoteVerse(rowIndex) {
-    const el = document.getElementById(`verse-row-${rowIndex}`);
-    if (!el) return;
-    if (el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.add("share-highlight");
-    setTimeout(() => el.classList.remove("share-highlight"), 2e3);
+  function scheduleNoteOverflowRefresh() {
+    refreshAllNoteOverflow();
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(refreshAllNoteOverflow);
+  }
+  function onNoteFocus(rowIndex) {
+    const ta = document.getElementById(`textarea-${rowIndex}`);
+    const editor = ta ? ta.closest(".note-editor") : null;
+    if (!editor) return;
+    editor.classList.add("expanded");
+    updateNoteOverflow(rowIndex);
+  }
+  function onNoteBlur(rowIndex) {
+    const ta = document.getElementById(`textarea-${rowIndex}`);
+    const editor = ta ? ta.closest(".note-editor") : null;
+    if (!editor) return;
+    if (!editor.dataset.pinned) editor.classList.remove("expanded");
+    updateNoteOverflow(rowIndex);
+  }
+  function onNoteInput(rowIndex) {
+    updateNoteOverflow(rowIndex);
+  }
+  function toggleNoteExpanded(rowIndex) {
+    const ta = document.getElementById(`textarea-${rowIndex}`);
+    const editor = ta ? ta.closest(".note-editor") : null;
+    if (!editor) return;
+    const nowExpanded = !editor.classList.contains("expanded");
+    editor.classList.toggle("expanded", nowExpanded);
+    if (nowExpanded) editor.dataset.pinned = "1";
+    else delete editor.dataset.pinned;
+    updateNoteOverflow(rowIndex);
   }
   function switchTab(tabId) {
     if (tabId === "mymargins" && !ensureLoggedInFor("Sign in to see your saved margin notes.", () => switchTab("mymargins"))) return;
@@ -10749,7 +10745,6 @@ ${text}` : text;
     if (statusEl) statusEl.innerText = "Saving...";
     if (!window.userMarginNotes) window.userMarginNotes = {};
     window.userMarginNotes[verseRef] = { color, text };
-    refreshChapterNotesList();
     if (autoSaveNoteTimers[rowIndex]) clearTimeout(autoSaveNoteTimers[rowIndex]);
     autoSaveNoteTimers[rowIndex] = setTimeout(async () => {
       delete autoSaveNoteTimers[rowIndex];
@@ -10893,7 +10888,8 @@ ${text}` : text;
                   </select>
                 </div>
               </div>
-              <textarea id="textarea-${v.rowIndex}" style="color: ${noteColor};" placeholder="Add margin note..." onfocus="if (!ensureLoggedInFor('Sign in to add margin notes.')) this.blur(); else noteJotSelectRow(${v.rowIndex});" onblur="collapseNoteIfEmpty(${v.rowIndex}, event)" oninput="autoSaveUserNote(${v.rowIndex}, '${v.reference}')">${escapeHtml(noteObj.text)}</textarea>
+              <textarea id="textarea-${v.rowIndex}" style="color: ${noteColor};" placeholder="Add margin note..." onfocus="if (!ensureLoggedInFor('Sign in to add margin notes.')) this.blur(); else onNoteFocus(${v.rowIndex});" onblur="collapseNoteIfEmpty(${v.rowIndex}, event); onNoteBlur(${v.rowIndex})" oninput="autoSaveUserNote(${v.rowIndex}, '${v.reference}'); onNoteInput(${v.rowIndex})">${escapeHtml(noteObj.text)}</textarea>
+              <button type="button" class="note-expand-btn" onmousedown="event.preventDefault()" onclick="toggleNoteExpanded(${v.rowIndex})" title="Show full note" aria-label="Show full note" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
             </div>
           </div>
           <div class="margin-note-card church-resource-column-cell" id="church-resources-card-${v.rowIndex}">
@@ -10932,10 +10928,8 @@ ${text}` : text;
     verses.forEach((v) => {
       updateChurchResourcesDOM(v.rowIndex, v.reference);
     });
-    noteRenderedVerses = verses;
     rememberNoteChapter(title);
-    populateNoteJotVerses(verses);
-    refreshChapterNotesList();
+    scheduleNoteOverflowRefresh();
   }
   async function loadReadingSchedule() {
     const scheduleName = document.getElementById("schedule-select").value;
